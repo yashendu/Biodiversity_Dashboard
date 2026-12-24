@@ -150,4 +150,9 @@ def test_api_endpoints(cfg, report):
     assert b"How to Use" in html.data
     assert b"Govind Ballabh Pant" in html.data
     assert b"Distribution Map" in html.data
+    assert b"<footer" not in html.data
+    assert b'style="' not in html.data  # CSP style-src 'self' forbids inline style attributes
+    assert b"theme-init.js" in html.data
+    assert 'data-map-config=' in html.data.decode("utf-8")
+    assert ".svg-sprite { display: none; }" in (ROOT / "app/static/style.css").read_text(encoding="utf-8")
     assert html.headers["X-Content-Type-Options"] == "nosniff"

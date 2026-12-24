@@ -25,6 +25,7 @@ code { background: var(--surface-2); padding: 1px 4px; border-radius: 3px; font-
 .inline-icon { width: 16px; height: 16px; vertical-align: -3px; color: var(--accent); }
 .muted { color: var(--muted); font-weight: 400; }
 .hidden { display: none !important; }
+.svg-sprite { display: none; }
 
 /* Institute header — values from gbpihed.gov.in, logo reserved as a placeholder */
 .institute-header { background: var(--inst-bg); color: var(--inst-fg);
@@ -200,8 +201,6 @@ td .link { color: var(--accent); cursor: pointer; text-decoration: underline; ba
 .detail-kv .k { color: var(--muted); }
 .occ-card { border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; margin-bottom: 10px; }
 .loading { color: var(--muted); font-size: 12px; padding: 12px; }
-.footer { margin-top: 24px; font-size: 12px; color: var(--muted); }
-.footer-brand { margin-bottom: 4px; }
 
 @media (max-width: 900px) {
   .map-layout { grid-template-columns: 1fr; }

@@ -15,8 +15,6 @@ branding:                        # placeholder header values sourced from gbpihe
   header_subtitle: "(An Autonomous Institute of Ministry of Environment, Forest & Climate Change, Govt. of India)"
   portal_title: "Himalayan Biodiversity Dashboard"
   portal_subtitle: "Flora & fauna diversity across India, Nepal & Bhutan"
-  footer_address: "G.B. Pant National Institute of Himalayan Environment · Kosi-Katarmal, Almora-263643 · Uttarakhand"
-  footer_rights: "Content owned and maintained by G.B. Pant National Institute of Himalayan Environment."
 
 map:
   tile_url: "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"

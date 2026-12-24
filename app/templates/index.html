@@ -8,17 +8,11 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='vendor/markercluster.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='vendor/markercluster.default.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
-  <script>
-    (function () {
-      var saved = localStorage.getItem('biodiv-theme');
-      var pref = saved || (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
-      document.documentElement.setAttribute('data-theme', pref);
-    })();
-  </script>
+  <script src="{{ url_for('static', filename='theme-init.js') }}"></script>
 </head>
 <body>
   <!-- Inline SVG icon & taxon-illustration sprite (self-hosted, safe DOM rendering) -->
-  <svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
+  <svg xmlns="http://www.w3.org/2000/svg" class="svg-sprite" aria-hidden="true">
     <symbol id="i-leaf" viewBox="0 0 24 24"><path d="M4 20c0-9 6-15 16-16 0 10-6 16-16 16Zm0 0 7-7"/></symbol>
     <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></symbol>
     <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3 2 20h20L12 3Z"/><path d="M12 9v5m0 3h.01"/></symbol>
@@ -179,7 +173,7 @@
         </div>
         <div class="map-layout">
           <div class="map-main">
-            <div id="map" class="map-canvas" role="application" aria-label="Species occurrence distribution map"></div>
+            <div id="map" class="map-canvas" role="application" aria-label="Species occurrence distribution map" data-map-config='{{ map_cfg | tojson }}'></div>
             <div class="map-legend" id="map-legend"></div>
           </div>
           <aside class="map-side">
@@ -237,12 +231,6 @@
       <div class="card"><h2>Unmapped source columns</h2><p class="hint">Populated columns outside the canonical mapping are stored as occurrence attributes, never dropped.</p><div class="table-scroll"><table id="unmapped-table"><thead><tr><th>Sheet</th><th>Column</th><th>Exact header</th></tr></thead><tbody id="unmapped-body"></tbody></table></div></div>
       <div class="card"><h2>Sample DQ issues</h2><div class="table-scroll"><table id="issues-table"><thead><tr><th>Rule</th><th>Severity</th><th>Source</th><th>Field</th><th>Message</th><th>Clarification</th></tr></thead><tbody id="issues-body"></tbody></table></div></div>
     </section>
-
-    <footer class="footer">
-      <div class="footer-brand">{{ branding.footer_address }}</div>
-      <div class="footer-brand">{{ branding.footer_rights }}</div>
-      <div class="muted" id="footer"></div>
-    </footer>
   </main>
 
   <!-- eBird-style species information card -->
@@ -255,9 +243,6 @@
   </div>
   <div class="overlay hidden" id="overlay"></div>
 
-  <script>
-    window.BIODIV_MAP = {{ map_cfg | tojson }};
-  </script>
   <script src="{{ url_for('static', filename='vendor/leaflet.js') }}"></script>
   <script src="{{ url_for('static', filename='vendor/markercluster.js') }}"></script>
   <script src="{{ url_for('static', filename='app.js') }}"></script>

@@ -113,9 +113,6 @@
       card.appendChild(el('div', pair[0], 'lbl'));
       box.appendChild(card);
     });
-    get('footer').textContent = 'Reporting snapshot: ' + (o.report_version || 'none') +
-      ' · Data quality warnings: ' + (o.snapshot ? o.snapshot.dq_warning_count : '—') +
-      ' · Source-as-published, pending scientist validation';
   }
 
   function renderBars(target, rows, labelKey) {
@@ -315,7 +312,8 @@
 
   function initMap() {
     if (state.map) return;
-    var cfg = window.BIODIV_MAP || {};
+    var cfg = {};
+    try { cfg = JSON.parse(get('map').getAttribute('data-map-config') || '{}'); } catch (e) {}
     var map = L.map('map', { scrollWheelZoom: false }).setView(cfg.default_center || [28, 84], cfg.default_zoom || 5);
     L.tileLayer(cfg.tile_url || 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
       attribution: cfg.tile_attribution || '&copy; OpenStreetMap contributors',
