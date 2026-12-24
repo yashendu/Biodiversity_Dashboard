@@ -195,9 +195,10 @@ def species_detail(conn, species_id: str, cfg: dict | None = None) -> dict | Non
     ph = _ph(c)
     occ = t("r", "report_occurrence", c)
     sp = t("r", "report_species", c)
-    meta = conn.execute(
+    cur = conn.execute(
         f"SELECT * FROM {sp} WHERE report_version = {ph} AND species_id = {ph}", (version, species_id)
-    ).fetchone()
+    )
+    meta = row_as_dict(cur, cur.fetchone())
     if not meta:
         return None
     rows = rows_as_dicts(conn.execute(
@@ -249,6 +250,45 @@ def dq_report(conn, cfg: dict | None = None, *, batch: str | None = None) -> dic
                        "total": len(issues)},
             "by_rule": sorted(by_rule.values(), key=lambda r: (-r["count"], r["rule_id"])),
             "unmapped_columns": unmapped, "issues": issues[:500]}
+
+
+def map_points(conn, cfg: dict | None = None, *, filters: dict | None = None) -> dict:
+    """Georeferenced occurrences for the interactive distribution map."""
+    c = cfg or CONFIG
+    version = current_version(conn, c)
+    ph = _ph(c)
+    occ = t("r", "report_occurrence", c)
+    where, params = _where(filters or {}, c)
+    base = (f"report_version = {ph} AND latitude IS NOT NULL AND longitude IS NOT NULL"
+            + (f" AND {where}" if where else ""))
+    limit = min(int(c.get("map", {}).get("max_points", 5000)), c["limits"]["export_max_rows"])
+    cols = ["occurrence_id", "species_id", "reported_name", "accepted_name",
+            "taxon_group", "family", "country", "admin1", "admin2", "region",
+            "year", "conservation_code", "conservation_status_raw", "latitude",
+            "longitude", "altitude_m", "reference_code", "source_sheet",
+            "source_row", "provenance_note"]
+    rows = rows_as_dicts(conn.execute(
+        f"SELECT {', '.join(cols)} FROM {occ} WHERE {base} "
+        "ORDER BY taxon_group, COALESCE(accepted_name, reported_name) "
+        f"LIMIT {ph}", (version, *params, limit),
+    ))
+    total = conn.execute(f"SELECT COUNT(*) FROM {occ} WHERE {base}",
+                         (version, *params)).fetchone()[0]
+    by_group = {}
+    for r in rows:
+        entry = by_group.setdefault(r["taxon_group"], {"group": r["taxon_group"], "count": 0})
+        entry["count"] += 1
+    bounds = None
+    if rows:
+        bounds = {
+            "south": min(r["latitude"] for r in rows),
+            "west": min(r["longitude"] for r in rows),
+            "north": max(r["latitude"] for r in rows),
+            "east": max(r["longitude"] for r in rows),
+        }
+    return {"report_version": version, "total": total, "returned": len(rows),
+            "truncated": total > len(rows), "by_group": sorted(by_group.values(),
+            key=lambda x: -x["count"]), "bounds": bounds, "points": rows}
 
 
 def export_rows(conn, cfg: dict | None = None, *, filters: dict | None = None,

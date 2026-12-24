@@ -2,8 +2,11 @@
 <html lang="en" data-theme="light">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{{ app_name }}</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>{{ branding.portal_title }} · {{ branding.header_title }}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='vendor/leaflet.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='vendor/markercluster.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='vendor/markercluster.default.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
   <script>
     (function () {
@@ -14,6 +17,7 @@
   </script>
 </head>
 <body>
+  <!-- Inline SVG icon & taxon-illustration sprite (self-hosted, safe DOM rendering) -->
   <svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
     <symbol id="i-leaf" viewBox="0 0 24 24"><path d="M4 20c0-9 6-15 16-16 0 10-6 16-16 16Zm0 0 7-7"/></symbol>
     <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></symbol>
@@ -21,21 +25,55 @@
     <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12m0 0 4-4m-4 4-4-4M4 20h16"/></symbol>
     <symbol id="i-theme" viewBox="0 0 24 24"><path d="M20 14a8 8 0 1 1-10-10 8 8 0 0 0 10 10Z"/></symbol>
     <symbol id="i-close" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></symbol>
+    <symbol id="i-map" viewBox="0 0 24 24"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3V6Zm6-3v15m6-12v15"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 22s7-7.2 7-12a7 7 0 1 0-14 0c0 4.8 7 12 7 12Z"/><circle cx="12" cy="10" r="2.5"/></symbol>
+    <symbol id="i-filter" viewBox="0 0 24 24"><path d="M3 5h18M6 12h12M10 19h4"/></symbol>
+    <symbol id="i-camera" viewBox="0 0 24 24"><path d="M4 7h4l2-2h4l2 2h4v12H4V7Z"/><circle cx="12" cy="13" r="3.5"/></symbol>
+
+    <!-- Taxon illustration placeholders (vector, copyright-free, not species identifications) -->
+    <symbol id="sp-default" viewBox="0 0 160 110"><g fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><circle cx="80" cy="55" r="28"/><path d="M80 18v12m0 50v12M43 55h12m50 0h12M54 29l9 9m34 34 9 9M106 29l-9 9M63 72l-9 9"/></g></symbol>
+    <symbol id="sp-birds" viewBox="0 0 160 110"><g fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M32 74c18-4 28-18 42-26 10-6 22-6 30 0l20-6-12 14c2 14-10 28-30 28-18 0-32-4-50-10Z"/><path d="M104 48c6-8 14-12 22-10-4 8-10 12-18 14M46 72l-16 12M88 76l10 16m-10-16 2 16"/><circle cx="116" cy="46" r="1.6" fill="currentColor" stroke="none"/></g></symbol>
+    <symbol id="sp-fishes" viewBox="0 0 160 110"><g fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M40 55c18-22 52-22 72 0-20 22-54 22-72 0Z"/><path d="m112 55 26-18v36l-26-18ZM74 36l10-14 10 14M76 74l8 12 8-12"/><circle cx="58" cy="51" r="2" fill="currentColor" stroke="none"/><path d="M66 45q8 10 0 20"/></g></symbol>
+    <symbol id="sp-reptiles" viewBox="0 0 160 110"><g fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"><path d="M22 82c14-14 24 12 40-2s22-26 40-14 22 8 34-8"/><path d="M136 58c6-4 10-2 12 2M30 80l-8-6"/><circle cx="136" cy="56" r="1.8" fill="currentColor" stroke="none"/></g></symbol>
+    <symbol id="sp-amphibians" viewBox="0 0 160 110"><g fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M56 56c0-18 11-28 24-28s24 10 24 28c0 18-11 30-24 30S56 74 56 56Z"/><path d="M58 48 34 34c-4 14 4 28 22 28M102 48l24-14c4 14-4 28-22 28M68 76l-12 16M92 76l12 16m-24-16v16"/><circle cx="70" cy="46" r="2.2" fill="currentColor" stroke="none"/><circle cx="90" cy="46" r="2.2" fill="currentColor" stroke="none"/></g></symbol>
+    <symbol id="sp-insects" viewBox="0 0 160 110"><g fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><ellipse cx="80" cy="62" rx="16" ry="26"/><circle cx="80" cy="30" r="9"/><path d="M80 21v-8m-6-2-4-6m16 6 4-6M64 44 42 32m54 12 22-12M64 62H38m58 0h26M66 80 46 94m48-14 20 14"/></g></symbol>
+    <symbol id="sp-annelids" viewBox="0 0 160 110"><g fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M24 78c12 0 12-18 24-18s12 18 24 18 12-18 24-18 12 18 24 18 12-14 20-14"/><path d="M36 66v14m24-20v20m24-20v20m24-20v20m24-14v18"/></g></symbol>
+    <symbol id="sp-mollusca" viewBox="0 0 160 110"><g fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M30 80c4-32 28-52 56-52 26 0 44 18 44 40 0 16-14 24-30 24H42"/><path d="M56 84c0-24 16-40 36-40 14 0 24 10 24 22 0 12-10 18-22 18H56Z"/><path d="M80 76c0-12 8-20 18-20"/><path d="M30 80l-8 6"/></g></symbol>
+    <symbol id="sp-nematodes" viewBox="0 0 160 110"><g fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M22 76c18-28 36 22 56-6s36 22 60-10"/><path d="M138 60c4-2 8-1 10 2"/></g></symbol>
+    <symbol id="sp-algae" viewBox="0 0 160 110"><g fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><path d="M80 96V26"/><path d="M80 80C56 78 46 64 48 50c18 2 30 14 32 30ZM80 64c24-2 34-16 32-30-18 2-30 14-32 30ZM80 46c-16-2-24-12-24-22 12 2 22 10 24 22Z"/></g></symbol>
+    <symbol id="sp-pteridophytes" viewBox="0 0 160 110"><g fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M80 98V20M80 34 56 24m24 10 24-10M80 50 48 36m32 14 32-14M80 66 44 50m36 16 36-16M80 82 50 68m30 14 30-14"/></g></symbol>
+    <symbol id="sp-fungi" viewBox="0 0 160 110"><g fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M36 58c0-20 20-34 44-34s44 14 44 34c0 6-8 8-44 8s-44-2-44-8Z"/><path d="M68 66v28c0 4 4 6 12 6s12-2 12-6V66"/><circle cx="62" cy="44" r="3"/><circle cx="96" cy="40" r="2.5"/><circle cx="82" cy="48" r="2"/></g></symbol>
+    <symbol id="sp-lichens" viewBox="0 0 160 110"><g fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><path d="M30 80c8-24 26-38 50-38s42 14 50 38c-18 8-32 10-50 10s-32-2-50-10Z"/><path d="M52 54c-4-10 0-20 10-24m46 24c4-10 0-20-10-24M80 42V22m-16 46 8-14m24 14-8-14"/></g></symbol>
+    <symbol id="sp-virus" viewBox="0 0 160 110"><g fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><circle cx="80" cy="55" r="24"/><path d="M80 31V16m0 78V74M56 55H40m80 0h-16M63 38 52 27m45 45 11 11M97 38l11-11M52 83l11-11"/><circle cx="80" cy="16" r="3" fill="currentColor"/><circle cx="80" cy="94" r="3" fill="currentColor"/><circle cx="40" cy="55" r="3" fill="currentColor"/><circle cx="120" cy="55" r="3" fill="currentColor"/></g></symbol>
   </svg>
 
-  <header class="topbar">
-    <div class="brand">
-      <svg class="icon brand-icon"><use href="#i-leaf"/></svg>
-      <div>
-        <h1>{{ app_name }}</h1>
-        <p class="subtitle">Himalayan flora &amp; fauna diversity · India, Nepal &amp; Bhutan</p>
+  <header class="institute-header">
+    <div class="utility-bar">
+      <span class="utility-label">Ministry of Environment, Forest &amp; Climate Change · Govt. of India</span>
+      <span class="utility-links">हिंदी · MoEFCC · NMHS · HIMAAL</span>
+    </div>
+    <div class="header-main">
+      <div class="logo-slot" title="{{ branding.logo_placeholder }}" aria-label="{{ branding.logo_placeholder }}">
+        <svg class="icon logo-mark"><use href="#i-leaf"/></svg>
+        <span class="logo-slot-text">{{ branding.logo_placeholder }}</span>
+      </div>
+      <div class="header-titles">
+        <h1 class="institute-title">{{ branding.header_title }}</h1>
+        <p class="institute-subtitle">{{ branding.header_subtitle }}</p>
+      </div>
+      <div class="header-actions">
+        <span class="status" id="status-bar"><span class="status-dot" id="status-dot"></span><span id="status-text">initializing</span></span>
+        <button class="btn icon-btn" id="theme-btn" type="button" title="Toggle theme" aria-label="Toggle theme">
+          <svg class="icon"><use href="#i-theme"/></svg>
+        </button>
       </div>
     </div>
-    <div class="topbar-actions">
-      <span class="status" id="status-bar"><span class="status-dot" id="status-dot"></span><span id="status-text">initializing</span></span>
-      <button class="btn icon-btn" id="theme-btn" type="button" title="Toggle theme" aria-label="Toggle theme">
-        <svg class="icon"><use href="#i-theme"/></svg>
-      </button>
+    <div class="portal-bar">
+      <div class="portal-title-wrap">
+        <span class="portal-title">{{ branding.portal_title }}</span>
+        <span class="portal-subtitle">{{ branding.portal_subtitle }}</span>
+      </div>
+      <a class="portal-source" href="{{ branding.source_url }}" target="_blank" rel="noopener noreferrer">Source: gbpihed.gov.in ↗</a>
     </div>
   </header>
 
@@ -44,7 +82,7 @@
       <summary><svg class="icon"><use href="#i-alert"/></svg> How to Use &amp; Data Caveats</summary>
       <div class="howto-body warning">
         <p><strong>Source-as-published prototype:</strong> {{ disclaimer }}</p>
-        <p>Geographic boundaries are a draft master derived only from structured columns of the sample workbook and are pending scientist validation (<code>CL-001</code>–<code>CL-020</code>). Every record shows its source sheet, row, and publication/reference ID. Use the Data Quality tab to inspect coverage, unmapped columns, and flagged issues before citing any figure.</p>
+        <p>Geographic boundaries are a draft master derived only from structured columns of the sample workbook and are pending scientist validation (<code>CL-001</code>–<code>CL-020</code>). Every record shows its source sheet, row, and publication/reference ID. Species illustrations are per-group placeholders, not verified photographs. Use the Data Quality tab to inspect coverage, unmapped columns, and flagged issues before citing any figure.</p>
       </div>
     </details>
 
@@ -52,56 +90,72 @@
 
     <nav class="tabs" role="tablist" aria-label="Dashboard sections">
       <button class="tab active" data-tab="overview" role="tab" aria-selected="true" type="button">Overview</button>
+      <button class="tab" data-tab="map" role="tab" aria-selected="false" type="button"><svg class="icon tab-icon"><use href="#i-map"/></svg> Distribution Map</button>
       <button class="tab" data-tab="geography" role="tab" aria-selected="false" type="button">Geography Explorer</button>
       <button class="tab" data-tab="taxa" role="tab" aria-selected="false" type="button">Taxa Browser</button>
       <button class="tab" data-tab="records" role="tab" aria-selected="false" type="button">Search &amp; Records</button>
       <button class="tab" data-tab="dq" role="tab" aria-selected="false" type="button">Data Quality</button>
     </nav>
 
-    <section class="filters card" aria-label="Global filters">
-      <div class="filter-grid">
-        <label class="field grow">Search
-          <input id="f-q" type="search" placeholder="species, family, district, reference ID">
-        </label>
-        <label class="field">Country
-          <select id="f-country"><option value="">All</option></select>
-        </label>
-        <label class="field">State / Province
-          <select id="f-admin1"><option value="">All</option></select>
-        </label>
-        <label class="field">District
-          <select id="f-admin2"><option value="">All</option></select>
-        </label>
-        <label class="field">Taxon group
-          <select id="f-group"><option value="">All</option></select>
-        </label>
-        <label class="field">Family
-          <input id="f-family" type="search" placeholder="any">
-        </label>
-        <label class="field">Status
-          <select id="f-status"><option value="">All</option></select>
-        </label>
-        <label class="field">Year
-          <input id="f-year" type="number" min="1700" max="2100" placeholder="any">
-        </label>
-        <label class="field">Min elev (m)
-          <input id="f-min-elev" type="number" min="0" max="9000" placeholder="any">
-        </label>
-        <label class="field">Max elev (m)
-          <input id="f-max-elev" type="number" min="0" max="9000" placeholder="any">
-        </label>
-        <label class="field">Reference ID
-          <input id="f-reference" type="search" placeholder="NMHS-DB_RP-...">
-        </label>
+    <details class="filters card" id="filters-card" open>
+      <summary class="filters-summary">
+        <span><svg class="icon"><use href="#i-filter"/></svg> Filters <span class="muted" id="filter-active"></span></span>
+        <span class="filter-toggle-label">Show / hide</span>
+      </summary>
+      <div class="filters-inner">
+        <div class="filter-grid">
+          <label class="field grow">Search
+            <input id="f-q" type="search" placeholder="species, family, district, reference ID">
+          </label>
+          <label class="field">Country
+            <select id="f-country"><option value="">All</option></select>
+          </label>
+          <label class="field">State / Province
+            <select id="f-admin1"><option value="">All</option></select>
+          </label>
+          <label class="field">District
+            <select id="f-admin2"><option value="">All</option></select>
+          </label>
+          <label class="field">Taxon group
+            <select id="f-group"><option value="">All</option></select>
+          </label>
+          <label class="field">Family
+            <input id="f-family" type="search" placeholder="any">
+          </label>
+          <label class="field">Status
+            <select id="f-status"><option value="">All</option></select>
+          </label>
+          <label class="field">Year
+            <input id="f-year" type="number" min="1700" max="2100" placeholder="any">
+          </label>
+          <label class="field">Min elev (m)
+            <input id="f-min-elev" type="number" min="0" max="9000" placeholder="any">
+          </label>
+          <label class="field">Max elev (m)
+            <input id="f-max-elev" type="number" min="0" max="9000" placeholder="any">
+          </label>
+          <label class="field">Reference ID
+            <input id="f-reference" type="search" placeholder="NMHS-DB_RP-...">
+          </label>
+          <label class="field">Page size
+            <select id="f-page-size">
+              <option value="auto" selected>Auto (screen)</option>
+              <option value="12">12</option>
+              <option value="25">25</option>
+              <option value="50">50</option>
+              <option value="100">100</option>
+            </select>
+          </label>
+        </div>
+        <div class="filter-actions">
+          <label class="check"><input id="f-in-scope" type="checkbox"> In-scope geography only</label>
+          <button class="btn" id="apply-btn" type="button"><svg class="icon"><use href="#i-search"/></svg> Apply filters</button>
+          <button class="btn ghost" id="reset-btn" type="button">Reset</button>
+          <a class="btn ghost" id="export-csv" href="/api/export?format=csv"><svg class="icon"><use href="#i-download"/></svg> CSV</a>
+          <a class="btn ghost" id="export-json" href="/api/export?format=json">JSON</a>
+        </div>
       </div>
-      <div class="filter-actions">
-        <label class="check"><input id="f-in-scope" type="checkbox"> In-scope geography only</label>
-        <button class="btn" id="apply-btn" type="button"><svg class="icon"><use href="#i-search"/></svg> Apply filters</button>
-        <button class="btn ghost" id="reset-btn" type="button">Reset</button>
-        <a class="btn ghost" id="export-csv" href="/api/export?format=csv"><svg class="icon"><use href="#i-download"/></svg> CSV</a>
-        <a class="btn ghost" id="export-json" href="/api/export?format=json">JSON</a>
-      </div>
-    </section>
+    </details>
 
     <section class="panel" id="panel-overview">
       <div class="grid-3">
@@ -110,6 +164,31 @@
         <div class="card"><h2>Conservation status</h2><div id="chart-status" class="bars"></div></div>
       </div>
       <div class="card"><h2>Top states / provinces</h2><div id="chart-admin1" class="bars"></div></div>
+    </section>
+
+    <section class="panel hidden" id="panel-map">
+      <div class="card map-card">
+        <div class="row-between map-head">
+          <div>
+            <h2><svg class="icon inline-icon"><use href="#i-pin"/></svg> Species distribution map <span class="muted" id="map-count"></span></h2>
+            <p class="hint">Georeferenced occurrence points from the filtered dataset. Click a marker for species and provenance details.</p>
+          </div>
+          <div class="map-controls">
+            <button class="btn ghost" id="map-fit" type="button">Fit to data</button>
+          </div>
+        </div>
+        <div class="map-layout">
+          <div class="map-main">
+            <div id="map" class="map-canvas" role="application" aria-label="Species occurrence distribution map"></div>
+            <div class="map-legend" id="map-legend"></div>
+          </div>
+          <aside class="map-side">
+            <h3>Mapped species &amp; sites</h3>
+            <p class="hint" id="map-side-note"></p>
+            <div class="list" id="map-side-list"></div>
+          </aside>
+        </div>
+      </div>
     </section>
 
     <section class="panel hidden" id="panel-geography">
@@ -141,7 +220,7 @@
         <div class="table-scroll">
           <table id="records-table">
             <thead><tr>
-              <th>Scientific name</th><th>Group</th><th>Country / State / District</th>
+              <th>Species</th><th>Group</th><th>Country / State / District</th>
               <th>Status</th><th>Year</th><th>Elevation (m)</th><th>Reference</th><th>Source</th>
             </tr></thead>
             <tbody id="records-body"></tbody>
@@ -159,18 +238,28 @@
       <div class="card"><h2>Sample DQ issues</h2><div class="table-scroll"><table id="issues-table"><thead><tr><th>Rule</th><th>Severity</th><th>Source</th><th>Field</th><th>Message</th><th>Clarification</th></tr></thead><tbody id="issues-body"></tbody></table></div></div>
     </section>
 
-    <footer class="footer muted" id="footer"></footer>
+    <footer class="footer">
+      <div class="footer-brand">{{ branding.footer_address }}</div>
+      <div class="footer-brand">{{ branding.footer_rights }}</div>
+      <div class="muted" id="footer"></div>
+    </footer>
   </main>
 
-  <div class="drawer hidden" id="drawer" role="dialog" aria-modal="true" aria-label="Species detail">
+  <!-- eBird-style species information card -->
+  <div class="drawer hidden" id="drawer" role="dialog" aria-modal="true" aria-label="Species information card">
     <div class="drawer-head">
-      <h2 id="drawer-title">Species detail</h2>
+      <h2 id="drawer-title">Species information</h2>
       <button class="btn icon-btn" id="drawer-close" type="button" aria-label="Close"><svg class="icon"><use href="#i-close"/></svg></button>
     </div>
     <div class="drawer-body" id="drawer-body"></div>
   </div>
   <div class="overlay hidden" id="overlay"></div>
 
+  <script>
+    window.BIODIV_MAP = {{ map_cfg | tojson }};
+  </script>
+  <script src="{{ url_for('static', filename='vendor/leaflet.js') }}"></script>
+  <script src="{{ url_for('static', filename='vendor/markercluster.js') }}"></script>
   <script src="{{ url_for('static', filename='app.js') }}"></script>
 </body>
 </html>

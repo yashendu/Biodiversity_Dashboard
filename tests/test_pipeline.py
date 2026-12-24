@@ -138,9 +138,16 @@ def test_api_endpoints(cfg, report):
     dq = client.get("/api/dq/report").get_json()
     assert dq["counts"]["error"] == 0
     assert dq["counts"]["warning"] == report["dq_counts"]["warning"]
+    mp = client.get("/api/map/points").get_json()
+    assert mp["returned"] == mp["total"] >= 130
+    assert mp["bounds"]["north"] > mp["bounds"]["south"]
+    assert all(p["latitude"] is not None and p["longitude"] is not None for p in mp["points"])
+    assert len(client.get("/api/map/points?country=India").get_json()["points"]) < mp["total"]
     assert client.get("/api/export?format=csv").mimetype == "text/csv"
     assert len(client.get("/api/export?format=json").get_json()) == 215
     html = client.get("/")
     assert html.status_code == 200
     assert b"How to Use" in html.data
+    assert b"Govind Ballabh Pant" in html.data
+    assert b"Distribution Map" in html.data
     assert html.headers["X-Content-Type-Options"] == "nosniff"

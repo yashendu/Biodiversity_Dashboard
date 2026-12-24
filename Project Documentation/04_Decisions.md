@@ -128,3 +128,13 @@
   3. **Cost/privacy on switching** — commercial API calls introduce per-token cost and may transmit publication text/images off-host; require explicit approval and a data-classification check before enabling, with secrets strictly in environment/secret store.
   4. **Vendor lock-in** — keep prompts in `prompts.yaml` (workspace §10) and use a minimal provider abstraction (generate + embed) rather than provider-specific SDK features; validate an OpenAI-compatible contract in tests.
   5. **Embedding compatibility** — vector dimensions/semantics differ between local and hosted embedding models; versioned `embedding_model_id` stored with any vectors avoids mixing incomparable embeddings.
+
+## DDD-17 — Interactive distribution map, eBird-style species cards, and fluid responsive header
+**Status:** Accepted
+
+- **Choice:** Add a Distribution Map tab showing the 131 georeferenced occurrences from the reporting layer, using self-hosted Leaflet 1.9.4 + leaflet.markercluster 1.5.3 (BSD-2-Clause / MIT) and OpenStreetMap raster tiles. Colour markers by taxon group, cluster overlapping points, provide a filter-aware legend and side list, and click through to an eBird-inspired species information card with a large per-group vector illustration placeholder, taxonomy/names, occurrence-level geography, coordinates, elevation, conservation status, provenance and DQ flags. Reserve a logo placeholder and take header/footer wording from `https://gbpihed.gov.in/index.php` (`config.yaml` → `branding`), and make layout fluid (`clamp()`, auto-fit grids, viewport-dependent page size, mobile/tablet breakpoints).
+- **Rationale:** Makes spatial distribution and species-level detail usable on phones, tablets and large screens without adding proprietary map SDKs, API keys, or per-tile fees; keeps illustrations copyright-free and explicitly labelled as placeholders because the source workbook has no usable species photographs (the one `Reptiles!AJ` "Images" column is empty).
+- **Trade-off / pitfalls to manage:**
+  1. **Tile dependency** — OSM tiles require outbound HTTPS and comply with the OSM tile usage policy; a private tile server can be substituted via `config.yaml` `map.tile_url` for high traffic, and the CSP allow-list must track that host.
+  2. **Placeholder imagery** — group-level vector illustrations are not species identifications; per-species licensed photographs (e.g. from validated curated sources) are deferred until rights and scientific review are cleared.
+  3. **Coordinate accuracy** — mapped points inherit source coordinate quality and `DQ-010`/`DQ-011` caveats; no point is considered a verified presence record until scientist validation, and `map.max_points` bounds client payload size.

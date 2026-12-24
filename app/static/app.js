@@ -2,13 +2,40 @@
 (function () {
   'use strict';
 
-  var state = { overview: null, page: 1, pageSize: 50, filters: {}, tab: 'overview' };
+  var GROUP_COLORS = {
+    'Birds': '#c0392b', 'Fishes': '#2471a3', 'Reptiles': '#7d3c98',
+    'Amphibians': '#16a085', 'Mammals': '#d35400', 'Insects': '#b7950b',
+    'Annelids': '#a04000', 'Mollusca': '#8e44ad', 'Nematodes': '#2e86c1',
+    'Algae': '#148f77', 'Pteridophytes': '#2e7d32', 'Fungi': '#a93226',
+    'Lichens': '#5d6d7e', 'Virus': '#6c757d'
+  };
+  var FALLBACK_COLORS = ['#1f6f54', '#2874a6', '#b9770e', '#7d3c98', '#c0392b', '#148f77'];
+  var GROUP_SYMBOLS = {
+    'Birds': 'sp-birds', 'Fishes': 'sp-fishes', 'Reptiles': 'sp-reptiles',
+    'Amphibians': 'sp-amphibians', 'Mammals': 'sp-default', 'Insects': 'sp-insects',
+    'Annelids': 'sp-annelids', 'Mollusca': 'sp-mollusca', 'Nematodes': 'sp-nematodes',
+    'Algae': 'sp-algae', 'Pteridophytes': 'sp-pteridophytes', 'Fungi': 'sp-fungi',
+    'Lichens': 'sp-lichens', 'Virus': 'sp-virus'
+  };
+  var state = {
+    overview: null, page: 1, pageSize: 50, filters: {}, tab: 'overview',
+    map: null, mapLayers: null, mapPoints: null, mapMarkers: {}, mapLoaded: false
+  };
 
   function el(tag, text, cls) {
     var node = document.createElement(tag);
     if (text !== undefined && text !== null) node.textContent = String(text);
     if (cls) node.className = cls;
     return node;
+  }
+
+  function svgIcon(symbol, cls) {
+    var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    if (cls) svg.setAttribute('class', cls);
+    var use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+    use.setAttribute('href', '#' + symbol);
+    svg.appendChild(use);
+    return svg;
   }
 
   function clear(node) { while (node.firstChild) node.removeChild(node.firstChild); }
@@ -28,6 +55,25 @@
     });
   }
 
+  function autoPageSize() {
+    var w = window.innerWidth || 1024;
+    if (w < 600) return 12;
+    if (w < 1000) return 25;
+    return 50;
+  }
+
+  function colorFor(group) {
+    if (GROUP_COLORS[group]) return GROUP_COLORS[group];
+    var key = String(group || '');
+    var hash = 0;
+    for (var i = 0; i < key.length; i++) hash = (hash * 31 + key.charCodeAt(i)) >>> 0;
+    return FALLBACK_COLORS[hash % FALLBACK_COLORS.length];
+  }
+
+  function illustrationFor(group, cls) {
+    return svgIcon(GROUP_SYMBOLS[group] || 'sp-default', cls || 'sp-illustration');
+  }
+
   function filtersFromForm() {
     var f = {};
     var map = {
@@ -40,6 +86,8 @@
       if (v) f[map[id]] = v;
     });
     if (get('f-in-scope').checked) f.in_scope = 'true';
+    var ps = get('f-page-size').value;
+    state.pageSize = ps === 'auto' ? autoPageSize() : parseInt(ps, 10) || autoPageSize();
     return f;
   }
 
@@ -263,6 +311,126 @@
     }).catch(function (err) { setStatus('error', 'dq error'); console.error(err); });
   }
 
+  /* ---------- Interactive distribution map ---------- */
+
+  function initMap() {
+    if (state.map) return;
+    var cfg = window.BIODIV_MAP || {};
+    var map = L.map('map', { scrollWheelZoom: false }).setView(cfg.default_center || [28, 84], cfg.default_zoom || 5);
+    L.tileLayer(cfg.tile_url || 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: cfg.tile_attribution || '&copy; OpenStreetMap contributors',
+      maxZoom: 18
+    }).addTo(map);
+    state.mapLayers = L.markerClusterGroup({ showCoverageOnHover: false, maxClusterRadius: 42 });
+    map.addLayer(state.mapLayers);
+    state.map = map;
+    map.whenReady(function () { map.invalidateSize(); });
+  }
+
+  function popupFor(p) {
+    var box = el('div');
+    box.appendChild(el('div', p.accepted_name || p.reported_name, 'pop-title'));
+    box.appendChild(el('div', p.taxon_group + (p.family ? ' · ' + p.family : '') +
+      (p.conservation_code ? ' · ' + p.conservation_code : ''), 'pop-meta'));
+    box.appendChild(el('div', [p.country, p.admin1, p.admin2].filter(Boolean).join(' / ') || '(missing)', 'pop-meta'));
+    var bits = [];
+    if (p.year !== null && p.year !== undefined) bits.push('Year: ' + p.year);
+    if (p.altitude_m !== null && p.altitude_m !== undefined) bits.push('Elev: ' + p.altitude_m + ' m');
+    if (p.latitude !== null && p.longitude !== null) bits.push(p.latitude + ', ' + p.longitude);
+    if (bits.length) box.appendChild(el('div', bits.join(' · '), 'pop-meta'));
+    box.appendChild(el('div', 'Source: ' + p.source_sheet + ' #' + p.source_row +
+      (p.reference_code ? ' · ' + p.reference_code : ''), 'pop-meta'));
+    var btn = el('button', 'View species information card →', 'pop-link');
+    btn.type = 'button';
+    btn.addEventListener('click', function () { openSpecies(p.species_id); });
+    box.appendChild(btn);
+    return box;
+  }
+
+  function focusPoint(p) {
+    if (!state.map || !state.mapMarkers[p.occurrence_id]) return;
+    var marker = state.mapMarkers[p.occurrence_id];
+    state.mapLayers.zoomToShowLayer(marker, function () {
+      marker.openPopup();
+    });
+  }
+
+  function renderMapSide(data) {
+    var side = get('map-side-list'); clear(side);
+    get('map-side-note').textContent = data.returned + ' georeferenced point' +
+      (data.returned === 1 ? '' : 's') + (data.truncated ? ' (first ' + data.returned + ' of ' + data.total + ')' : '') +
+      ' · click to locate; open species card for details.';
+    var seen = {};
+    (data.points || []).forEach(function (p) {
+      if (seen[p.species_id]) return;
+      seen[p.species_id] = true;
+      var btn = el('button', null, 'list-item'); btn.type = 'button';
+      btn.appendChild(illustrationFor(p.taxon_group));
+      var txt = el('div', null, 'name');
+      txt.appendChild(el('div', p.accepted_name || p.reported_name));
+      txt.appendChild(el('div', [p.country, p.admin1].filter(Boolean).join(' / ') || '(missing)', 'muted'));
+      btn.appendChild(txt);
+      btn.appendChild(el('span', colorShort(p.taxon_group), 'count'));
+      btn.addEventListener('click', function () { focusPoint(p); });
+      side.appendChild(btn);
+    });
+    if (!Object.keys(seen).length) side.appendChild(el('div', 'No georeferenced records match these filters.', 'loading'));
+  }
+
+  function colorShort(group) {
+    return group ? String(group).slice(0, 14) : '';
+  }
+
+  function renderMapLegend(groups) {
+    var leg = get('map-legend'); clear(leg);
+    (groups || []).forEach(function (g) {
+      var item = el('span', null, 'legend-item');
+      var dot = el('span', null, 'legend-dot');
+      dot.style.background = colorFor(g.group);
+      item.appendChild(dot);
+      item.appendChild(el('span', g.group + ' (' + g.count + ')'));
+      leg.appendChild(item);
+    });
+  }
+
+  function fitMapToData() {
+    if (!state.map || !state.mapPoints || !state.mapPoints.bounds) return;
+    var b = state.mapPoints.bounds;
+    var pad = 0.35;
+    state.map.fitBounds([
+      [b.south - pad, b.west - pad],
+      [b.north + pad, b.east + pad]
+    ], { maxZoom: 10 });
+  }
+
+  function loadMapPoints() {
+    initMap();
+    setStatus('busy', 'loading map');
+    return api('/api/map/points?' + filterQuery()).then(function (d) {
+      state.mapPoints = d;
+      state.mapLayers.clearLayers();
+      state.mapMarkers = {};
+      (d.points || []).forEach(function (p) {
+        var marker = L.circleMarker([p.latitude, p.longitude], {
+          radius: 7, color: '#ffffff', weight: 1.4, opacity: .9,
+          fillColor: colorFor(p.taxon_group), fillOpacity: .88
+        });
+        marker.bindPopup(popupFor(p), { maxWidth: 320 });
+        state.mapLayers.addLayer(marker);
+        if (!state.mapMarkers[p.occurrence_id]) state.mapMarkers[p.occurrence_id] = marker;
+      });
+      get('map-count').textContent = '(' + d.returned + ' mapped' + (d.truncated ? ' of ' + d.total : '') + ')';
+      renderMapLegend(d.by_group);
+      renderMapSide(d);
+      fitMapToData();
+      state.map.invalidateSize();
+      setStatus('ready', 'ready');
+      return d;
+    }).catch(function (err) { setStatus('error', 'map error'); console.error(err); });
+  }
+
+  /* ---------- eBird-style species information card ---------- */
+
   function detailRow(k, v) {
     var frag = document.createDocumentFragment();
     frag.appendChild(el('div', k, 'k'));
@@ -274,8 +442,26 @@
     setStatus('busy', 'loading species');
     api('/api/species/' + encodeURIComponent(speciesId)).then(function (d) {
       var sp = d.species;
-      get('drawer-title').textContent = sp.accepted_name || sp.reported_name;
+      var title = sp.accepted_name || sp.reported_name;
+      get('drawer-title').textContent = title;
       var body = get('drawer-body'); clear(body);
+
+      var hero = el('div', null, 'sp-hero');
+      var pic = el('div', null, 'sp-picture');
+      pic.appendChild(illustrationFor(sp.taxon_group));
+      pic.appendChild(el('span', 'Group illustration placeholder · not a verified photograph', 'sp-picture-caption'));
+      hero.appendChild(pic);
+      var heroBody = el('div', null, 'sp-hero-body');
+      heroBody.appendChild(el('h3', title, 'sp-hero-title'));
+      var sub = [sp.taxon_group, sp.family, sp.common_name_en].filter(Boolean).join(' · ');
+      heroBody.appendChild(el('div', sub || 'Taxonomy as published in source', 'sp-hero-sub'));
+      var chips = el('div', null, 'sp-hero-chips');
+      if (sp.taxon_group) chips.appendChild(el('span', sp.taxon_group, 'badge'));
+      if (sp.occurrence_count !== undefined) chips.appendChild(el('span', sp.occurrence_count + ' occurrence(s)', 'badge'));
+      heroBody.appendChild(chips);
+      hero.appendChild(heroBody);
+      body.appendChild(hero);
+
       var sec = el('div', null, 'detail-section');
       sec.appendChild(el('h3', 'Taxonomy & names'));
       var kv = el('div', null, 'detail-kv');
@@ -343,18 +529,25 @@
     get('f-in-scope').checked = state.filters.in_scope === 'true';
   }
 
+  function loadActiveTab() {
+    var active = state.tab;
+    if (active === 'map') loadMapPoints();
+    else if (active === 'geography') loadGeography();
+    else if (active === 'taxa') loadTaxa();
+    else if (active === 'records') loadRecords();
+    else if (active === 'dq') loadDQ();
+    else loadOverview();
+  }
+
   function applyFilters() {
     state.page = 1;
     state.filters = filtersFromForm();
     var qs = filterQuery();
     get('export-csv').href = '/api/export?format=csv' + (qs ? '&' + qs : '');
     get('export-json').href = '/api/export?format=json' + (qs ? '&' + qs : '');
-    var active = state.tab;
-    if (active === 'geography') loadGeography();
-    else if (active === 'taxa') loadTaxa();
-    else if (active === 'records') loadRecords();
-    else if (active === 'dq') loadDQ();
-    else loadOverview();
+    get('filter-active').textContent = Object.keys(state.filters).length ?
+      '(' + Object.keys(state.filters).length + ' active)' : '';
+    loadActiveTab();
   }
 
   function switchTab(tab) {
@@ -366,13 +559,12 @@
     document.querySelectorAll('.panel').forEach(function (p) {
       p.classList.toggle('hidden', p.id !== 'panel-' + tab);
     });
-    if (tab === 'geography') loadGeography();
-    else if (tab === 'taxa') loadTaxa();
-    else if (tab === 'records') loadRecords();
-    else if (tab === 'dq') loadDQ();
+    if (tab === 'map' && state.map) state.map.invalidateSize();
+    loadActiveTab();
   }
 
   function init() {
+    state.pageSize = autoPageSize();
     get('theme-btn').addEventListener('click', function () {
       var next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
       document.documentElement.setAttribute('data-theme', next);
@@ -388,7 +580,7 @@
     ['f-q', 'f-year', 'f-min-elev', 'f-max-elev', 'f-reference'].forEach(function (id) {
       get(id).addEventListener('keydown', function (e) { if (e.key === 'Enter') applyFilters(); });
     });
-    ['f-country', 'f-admin1', 'f-admin2', 'f-group', 'f-status', 'f-in-scope'].forEach(function (id) {
+    ['f-country', 'f-admin1', 'f-admin2', 'f-group', 'f-status', 'f-in-scope', 'f-page-size'].forEach(function (id) {
       get(id).addEventListener('change', applyFilters);
     });
     get('prev-btn').addEventListener('click', function () {
@@ -397,9 +589,21 @@
     get('next-btn').addEventListener('click', function () {
       state.page += 1; loadRecords();
     });
+    get('map-fit').addEventListener('click', fitMapToData);
     get('drawer-close').addEventListener('click', closeDrawer);
     get('overlay').addEventListener('click', closeDrawer);
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeDrawer(); });
+    var resizeTimer = null;
+    window.addEventListener('resize', function () {
+      if (state.map) state.map.invalidateSize();
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(function () {
+        if (get('f-page-size').value === 'auto') {
+          var next = autoPageSize();
+          if (next !== state.pageSize) { state.pageSize = next; if (state.tab === 'records') loadRecords(); }
+        }
+      }, 250);
+    });
 
     setStatus('busy', 'loading');
     api('/api/health').then(function (h) {

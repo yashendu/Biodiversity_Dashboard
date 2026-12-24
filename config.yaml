@@ -8,6 +8,23 @@ app:
     and has not been validated by scientists. Use provenance fields to verify
     every fact before citing or making management decisions.
 
+branding:                        # placeholder header values sourced from gbpihed.gov.in
+  source_url: "https://gbpihed.gov.in/index.php"
+  logo_placeholder: "GBPIHED Logo Placeholder"
+  header_title: "Govind Ballabh Pant 'National Institute of Himalayan Environment'(NIHE)"
+  header_subtitle: "(An Autonomous Institute of Ministry of Environment, Forest & Climate Change, Govt. of India)"
+  portal_title: "Himalayan Biodiversity Dashboard"
+  portal_subtitle: "Flora & fauna diversity across India, Nepal & Bhutan"
+  footer_address: "G.B. Pant National Institute of Himalayan Environment · Kosi-Katarmal, Almora-263643 · Uttarakhand"
+  footer_rights: "Content owned and maintained by G.B. Pant National Institute of Himalayan Environment."
+
+map:
+  tile_url: "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+  tile_attribution: "&copy; OpenStreetMap contributors"
+  default_center: [28.0, 84.0]
+  default_zoom: 5
+  max_points: 5000
+
 data:
   workbook: dataset/Him Biodiversity Data Sets.xlsx
   geo_master_workbook: dataset/Biodiversity_Geo_Master_Draft_For_Scientist_Validation.xlsx

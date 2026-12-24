@@ -23,7 +23,8 @@ def create_app(cfg: dict | None = None) -> Flask:
     def security_headers(resp):
         resp.headers["Content-Security-Policy"] = (
             "default-src 'self'; script-src 'self'; style-src 'self'; "
-            "img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'"
+            "img-src 'self' data: https://tile.openstreetmap.org https://*.tile.openstreetmap.org; "
+            "connect-src 'self'; frame-ancestors 'none'; base-uri 'self'"
         )
         resp.headers["X-Content-Type-Options"] = "nosniff"
         resp.headers["X-Frame-Options"] = "DENY"
@@ -51,7 +52,7 @@ def create_app(cfg: dict | None = None) -> Flask:
             overview = {"report_version": None, "status": "error", "error": str(exc)}
         return render_template("index.html", overview=overview,
                                app_name=c["app"]["name"], disclaimer=c["app"]["disclaimer"],
-                               limits=c["limits"])
+                               branding=c["branding"], map_cfg=c["map"], limits=c["limits"])
 
     @app.get("/api/health")
     def health():
@@ -125,6 +126,14 @@ def create_app(cfg: dict | None = None) -> Flask:
         conn = reader()
         try:
             return jsonify(queries.dq_report(conn, c, batch=request.args.get("batch")))
+        finally:
+            conn.close()
+
+    @app.get("/api/map/points")
+    def api_map_points():
+        conn = reader()
+        try:
+            return jsonify(queries.map_points(conn, c, filters=dict(request.args)))
         finally:
             conn.close()
 
