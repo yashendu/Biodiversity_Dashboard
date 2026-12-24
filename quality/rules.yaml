@@ -1,0 +1,82 @@
+# Versioned declarative data-quality rules.
+# Loaded into the relational quality.dq_rule table for every ingestion batch so
+# historical DQ reports remain reproducible (DDD-06).
+version: "1.0.0-draft"
+effective_date: "2026-12-24"
+
+rules:
+  - id: DQ-001
+    name: required_species_name
+    severity: error
+    action: exclude_from_reporting
+    description: "A canonical reported or accepted species name is mandatory; errors block reporting."
+  - id: DQ-002
+    name: valid_country_scope
+    severity: warning
+    action: flag_and_keep
+    description: "Country must resolve to India, Nepal or Bhutan; missing or out-of-scope country is flagged."
+  - id: DQ-003
+    name: geo_master_match
+    severity: warning
+    action: flag_and_keep
+    description: "admin1/admin2 must match the master tables or documented aliases; unmatched values retain verbatim text and are flagged (CL-001..CL-007)."
+  - id: DQ-004
+    name: valid_coordinate_pair
+    severity: warning
+    action: null_coordinates_and_flag
+    description: "Latitude/longitude must parse to decimal degrees within -90..90 / -180..180 and both must be present; invalid pairs are nulled and raw text retained."
+  - id: DQ-005
+    name: elevation_order
+    severity: warning
+    action: flag_and_keep
+    description: "When both lower and upper elevation are present, lower must not exceed upper."
+  - id: DQ-006
+    name: iucn_status_parse
+    severity: info
+    action: flag_and_keep
+    description: "Conservation status could not be mapped to a controlled code; verbatim text is always preserved."
+  - id: DQ-007
+    name: year_in_range
+    severity: warning
+    action: null_year_and_flag
+    description: "Year must be an integer between 1700 and current year + 1; #N/A and blanks become NULL."
+  - id: DQ-008
+    name: reference_id_present
+    severity: warning
+    action: flag_and_keep
+    description: "Every occurrence should carry a publication/reference identifier for traceability."
+  - id: DQ-009
+    name: duplicate_occurrence
+    severity: warning
+    action: flag_and_keep
+    description: "Flag repeated (accepted_name, admin2, year, reference_code) combinations."
+  - id: DQ-010
+    name: encoding_artifact
+    severity: info
+    action: auto_repair_and_flag
+    description: "Mojibake, NBSP or escaped control characters were repaired; original row payload hash is retained."
+  - id: DQ-011
+    name: unmapped_columns
+    severity: info
+    action: store_as_attribute
+    description: "Populated source columns outside the canonical mapping are stored in occurrence_attribute and reported."
+  - id: DQ-012
+    name: country_inferred
+    severity: info
+    action: flag_and_keep
+    description: "Country column absent or blank; country inferred from admin1 (e.g. Lichens, Fungi J&K rows)."
+  - id: DQ-013
+    name: region_not_admin
+    severity: info
+    action: flag_and_keep
+    description: "Region value is descriptive/locality-like rather than a controlled physiographic region (CL-005)."
+  - id: DQ-014
+    name: implausible_elevation
+    severity: warning
+    action: null_value_and_flag
+    description: "Elevation outside 0..9000 m (e.g. Mollusca '697967'); raw text retained in source row."
+  - id: DQ-015
+    name: header_drift
+    severity: error
+    action: abort_sheet
+    description: "Source sheet header at a mapped column letter differs from expected_header; prevents silent column-shift corruption."

@@ -1,0 +1,412 @@
+/* Biodiversity Dashboard — vanilla JS, safe DOM rendering (textContent only). */
+(function () {
+  'use strict';
+
+  var state = { overview: null, page: 1, pageSize: 50, filters: {}, tab: 'overview' };
+
+  function el(tag, text, cls) {
+    var node = document.createElement(tag);
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    if (cls) node.className = cls;
+    return node;
+  }
+
+  function clear(node) { while (node.firstChild) node.removeChild(node.firstChild); }
+
+  function setStatus(kind, text) {
+    var dot = document.getElementById('status-dot');
+    dot.className = 'status-dot ' + kind;
+    document.getElementById('status-text').textContent = text;
+  }
+
+  function get(id) { return document.getElementById(id); }
+
+  function api(path) {
+    return fetch(path, { headers: { 'Accept': 'application/json' } }).then(function (r) {
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.json();
+    });
+  }
+
+  function filtersFromForm() {
+    var f = {};
+    var map = {
+      'f-q': 'q', 'f-country': 'country', 'f-admin1': 'admin1', 'f-admin2': 'admin2',
+      'f-group': 'group', 'f-family': 'family', 'f-status': 'status', 'f-year': 'year',
+      'f-min-elev': 'min_elev', 'f-max-elev': 'max_elev', 'f-reference': 'reference'
+    };
+    Object.keys(map).forEach(function (id) {
+      var v = get(id).value.trim();
+      if (v) f[map[id]] = v;
+    });
+    if (get('f-in-scope').checked) f.in_scope = 'true';
+    return f;
+  }
+
+  function filterQuery() {
+    return Object.keys(state.filters).map(function (k) {
+      return encodeURIComponent(k) + '=' + encodeURIComponent(state.filters[k]);
+    }).join('&');
+  }
+
+  function renderStats(o) {
+    var s = o.stats || {};
+    var items = [
+      ['Records', s.records], ['Species', state.overview.species_count],
+      ['Taxon groups', s.groups], ['Countries', s.countries],
+      ['States / Provinces', s.admin1_count], ['Districts', s.admin2_count],
+      ['Publications', s.publications], ['With coordinates', s.with_coords],
+      ['With elevation', s.with_elevation], ['With status', s.with_status]
+    ];
+    var box = get('stats'); clear(box);
+    items.forEach(function (pair) {
+      var card = el('div', null, 'stat');
+      card.appendChild(el('div', pair[1] === undefined ? '—' : String(pair[1]), 'num'));
+      card.appendChild(el('div', pair[0], 'lbl'));
+      box.appendChild(card);
+    });
+    get('footer').textContent = 'Reporting snapshot: ' + (o.report_version || 'none') +
+      ' · Data quality warnings: ' + (o.snapshot ? o.snapshot.dq_warning_count : '—') +
+      ' · Source-as-published, pending scientist validation';
+  }
+
+  function renderBars(target, rows, labelKey) {
+    clear(target);
+    if (!rows || !rows.length) { target.appendChild(el('div', 'No data', 'loading')); return; }
+    var max = Math.max.apply(null, rows.map(function (r) { return Number(r.count) || 0; })) || 1;
+    rows.slice(0, 18).forEach(function (r) {
+      var row = el('div', null, 'bar-row');
+      row.appendChild(el('span', String(r[labelKey] || '(missing)'), 'bar-label'));
+      row.appendChild(el('span', String(r.count), 'bar-count'));
+      var track = el('div', null, 'bar-track');
+      var fill = el('div', null, 'bar-fill');
+      fill.style.width = Math.max(2, Math.round(100 * (Number(r.count) || 0) / max)) + '%';
+      track.appendChild(fill); row.appendChild(track);
+      target.appendChild(row);
+    });
+  }
+
+  function fillSelect(id, values, current) {
+    var sel = get(id); clear(sel);
+    sel.appendChild(el('option', 'All', ''));
+    values.forEach(function (v) {
+      var opt = el('option', v);
+      opt.value = v;
+      if (v === current) opt.selected = true;
+      sel.appendChild(opt);
+    });
+  }
+
+  function loadOverview() {
+    setStatus('busy', 'loading overview');
+    return api('/api/overview').then(function (o) {
+      state.overview = o;
+      renderStats(o);
+      renderBars(get('chart-group'), o.by_group, 'label');
+      renderBars(get('chart-country'), o.by_country, 'label');
+      renderBars(get('chart-status'), o.by_status, 'label');
+      renderBars(get('chart-admin1'), (o.by_admin1 || []).slice(0, 18), 'label');
+      fillSelect('f-country', (o.by_country || []).map(function (r) { return r.label; }), state.filters.country);
+      fillSelect('f-group', (o.by_group || []).map(function (r) { return r.label; }), state.filters.group);
+      fillSelect('f-status', (o.by_status || []).map(function (r) { return r.label; }), state.filters.status);
+      setStatus('ready', 'ready');
+      return o;
+    }).catch(function (err) { setStatus('error', 'overview error'); console.error(err); });
+  }
+
+  function renderListColumn(parent, title, rows, key, onClick) {
+    var col = el('div', null, 'geo-col');
+    col.appendChild(el('h3', title + ' (' + rows.length + ')'));
+    var list = el('div', null, 'list');
+    rows.forEach(function (r) {
+      var name = r[key];
+      var btn = el('button', null, 'list-item');
+      btn.type = 'button';
+      btn.appendChild(el('span', name || '(missing)', 'name'));
+      btn.appendChild(el('span', (r.records || 0) + ' rec · ' + (r.species || 0) + ' sp', 'count'));
+      btn.addEventListener('click', function () { onClick(r); });
+      list.appendChild(btn);
+    });
+    if (!rows.length) list.appendChild(el('div', 'No matching records', 'loading'));
+    col.appendChild(list);
+    parent.appendChild(col);
+  }
+
+  function loadGeography() {
+    var target = get('geo-grid');
+    setStatus('busy', 'loading geography');
+    return api('/api/geography?' + filterQuery()).then(function (g) {
+      clear(target);
+      renderListColumn(target, 'Country', g.countries, 'name', function (r) {
+        state.filters.country = r.name; syncForm(); applyFilters();
+      });
+      renderListColumn(target, 'State / Province / UT', g.admin1, 'name', function (r) {
+        state.filters.country = r.country || ''; state.filters.admin1 = r.name; syncForm(); applyFilters();
+      });
+      renderListColumn(target, 'District', g.admin2, 'name', function (r) {
+        state.filters.country = r.country || ''; state.filters.admin1 = r.admin1 || '';
+        state.filters.admin2 = r.name; syncForm(); applyFilters();
+      });
+      setStatus('ready', 'ready');
+    }).catch(function (err) { setStatus('error', 'geography error'); console.error(err); });
+  }
+
+  function loadTaxa() {
+    var target = get('taxa-grid');
+    setStatus('busy', 'loading taxa');
+    return api('/api/taxa?' + filterQuery()).then(function (t) {
+      clear(target);
+      renderListColumn(target, 'Taxon group', t.groups, 'name', function (r) {
+        state.filters.group = r.name; syncForm(); applyFilters();
+      });
+      renderListColumn(target, 'Family', t.families, 'name', function (r) {
+        state.filters.group = r.taxon_group || '';
+        state.filters.family = r.name;
+        syncForm(); applyFilters();
+      });
+      var speciesCol = el('div', null, 'taxa-col');
+      speciesCol.appendChild(el('h3', 'Species (' + t.species.length + ' shown)'));
+      var list = el('div', null, 'list');
+      t.species.forEach(function (s) {
+        var btn = el('button', null, 'list-item'); btn.type = 'button';
+        btn.appendChild(el('span', s.accepted_name || s.reported_name, 'name'));
+        btn.appendChild(el('span', s.taxon_group, 'count'));
+        btn.addEventListener('click', function () { openSpecies(s.species_id); });
+        list.appendChild(btn);
+      });
+      if (!t.species.length) list.appendChild(el('div', 'No matching species', 'loading'));
+      speciesCol.appendChild(list); target.appendChild(speciesCol);
+      setStatus('ready', 'ready');
+    }).catch(function (err) { setStatus('error', 'taxa error'); console.error(err); });
+  }
+
+  function loadRecords() {
+    var body = get('records-body');
+    var q = '/api/occurrences?' + filterQuery() +
+      (filterQuery() ? '&' : '') + 'page=' + state.page + '&page_size=' + state.pageSize;
+    setStatus('busy', 'loading records');
+    return api(q).then(function (d) {
+      clear(body);
+      get('records-count').textContent = '(' + d.total + ')';
+      get('page-label').textContent = 'Page ' + d.page + ' of ' + Math.max(1, Math.ceil(d.total / d.page_size));
+      get('prev-btn').disabled = d.page <= 1;
+      get('next-btn').disabled = d.page * d.page_size >= d.total;
+      d.rows.forEach(function (r) {
+        var tr = el('tr');
+        var td0 = el('td');
+        var btn = el('button', r.accepted_name || r.reported_name, 'link');
+        btn.type = 'button';
+        btn.addEventListener('click', function () { openSpecies(r.species_id); });
+        td0.appendChild(btn);
+        if (r.reported_name && r.accepted_name && r.reported_name !== r.accepted_name) {
+          td0.appendChild(el('div', 'Reported: ' + r.reported_name, 'muted'));
+        }
+        tr.appendChild(td0);
+        tr.appendChild(el('td', r.taxon_group));
+        tr.appendChild(el('td', [r.country, r.admin1, r.admin2].filter(Boolean).join(' / ') || '(missing)'));
+        var tdStatus = el('td');
+        if (r.conservation_code) {
+          tdStatus.appendChild(el('span', r.conservation_code, 'badge' + (r.conservation_code === 'UNPARSED' ? ' warn' : '')));
+        } else { tdStatus.textContent = '—'; }
+        tr.appendChild(tdStatus);
+        tr.appendChild(el('td', r.year === null ? '—' : String(r.year)));
+        var elev = [r.lower_elevation_m, r.upper_elevation_m].filter(function (x) { return x !== null; });
+        tr.appendChild(el('td', elev.length ? elev.join('–') : (r.altitude_m === null ? '—' : String(r.altitude_m))));
+        tr.appendChild(el('td', r.reference_code || '—'));
+        tr.appendChild(el('td', r.source_sheet + ' #' + r.source_row));
+        body.appendChild(tr);
+      });
+      if (!d.rows.length) {
+        var tr = el('tr'); var td = el('td', 'No records match the current filters.', 'loading');
+        td.colSpan = 8; tr.appendChild(td); body.appendChild(tr);
+      }
+      setStatus('ready', 'ready');
+    }).catch(function (err) { setStatus('error', 'records error'); console.error(err); });
+  }
+
+  function loadDQ() {
+    setStatus('busy', 'loading data quality');
+    return Promise.all([api('/api/dq/report?' + filterQuery()), api('/api/overview')]).then(function (res) {
+      var dq = res[0], o = res[1], s = o.stats || {};
+      renderBars(get('dq-rules'), dq.by_rule || [], 'rule_id');
+      var uv = get('dq-usability'); clear(uv);
+      [['Records', s.records], ['Usability: country', s.countries ? s.with_country : '—'],
+       ['Usability: coordinates', s.with_coords], ['Usability: elevation', s.with_elevation],
+       ['Usability: conservation status', s.with_status], ['DQ errors', dq.counts.error],
+       ['DQ warnings', dq.counts.warning], ['DQ info', dq.counts.info],
+       ['Unmapped columns', (dq.unmapped_columns || []).length]
+      ].forEach(function (pair) {
+        uv.appendChild(el('div', pair[0], 'k'));
+        uv.appendChild(el('div', String(pair[1] === undefined ? '—' : pair[1]), 'v'));
+      });
+      var ub = get('unmapped-body'); clear(ub);
+      (dq.unmapped_columns || []).forEach(function (u) {
+        var tr = el('tr');
+        tr.appendChild(el('td', u.sheet)); tr.appendChild(el('td', u.column));
+        tr.appendChild(el('td', u.header)); ub.appendChild(tr);
+      });
+      var ib = get('issues-body'); clear(ib);
+      (dq.issues || []).slice(0, 120).forEach(function (i) {
+        var tr = el('tr');
+        tr.appendChild(el('td', i.rule_id));
+        var tdSev = el('td');
+        tdSev.appendChild(el('span', i.severity, 'badge' +
+          (i.severity === 'error' ? ' err' : i.severity === 'warning' ? ' warn' : '')));
+        tr.appendChild(tdSev);
+        tr.appendChild(el('td', (i.source_sheet || '—') + (i.source_row ? ' #' + i.source_row : '')));
+        tr.appendChild(el('td', i.field || '—'));
+        tr.appendChild(el('td', i.message));
+        tr.appendChild(el('td', i.clarification_id || '—'));
+        ib.appendChild(tr);
+      });
+      setStatus('ready', 'ready');
+    }).catch(function (err) { setStatus('error', 'dq error'); console.error(err); });
+  }
+
+  function detailRow(k, v) {
+    var frag = document.createDocumentFragment();
+    frag.appendChild(el('div', k, 'k'));
+    frag.appendChild(el('div', v === null || v === undefined || v === '' ? '—' : String(v)));
+    return frag;
+  }
+
+  function openSpecies(speciesId) {
+    setStatus('busy', 'loading species');
+    api('/api/species/' + encodeURIComponent(speciesId)).then(function (d) {
+      var sp = d.species;
+      get('drawer-title').textContent = sp.accepted_name || sp.reported_name;
+      var body = get('drawer-body'); clear(body);
+      var sec = el('div', null, 'detail-section');
+      sec.appendChild(el('h3', 'Taxonomy & names'));
+      var kv = el('div', null, 'detail-kv');
+      [['Reported name', sp.reported_name], ['Accepted name', sp.accepted_name],
+       ['Author', sp.author], ['Rank', sp.rank], ['Group', sp.taxon_group],
+       ['Family', sp.family], ['Genus', sp.genus], ['Common (EN)', sp.common_name_en],
+       ['Hindi', sp.common_name_hi], ['Vernacular', sp.vernacular_name],
+       ['Synonyms', sp.synonyms], ['Occurrences', sp.occurrence_count]
+      ].forEach(function (p) { kv.appendChild(detailRow(p[0], p[1])); });
+      sec.appendChild(kv); body.appendChild(sec);
+
+      (d.occurrences || []).forEach(function (o, idx) {
+        var card = el('div', null, 'occ-card');
+        card.appendChild(el('h3', 'Occurrence ' + (idx + 1) + ' · ' + o.source_sheet + ' row ' + o.source_row));
+        var okv = el('div', null, 'detail-kv');
+        [['Geography', [o.country, o.admin1, o.admin2].filter(Boolean).join(' / ') || '(missing)'],
+         ['Region / site', [o.region, o.protected_area, o.location].filter(Boolean).join(' · ')],
+         ['Year', o.year], ['Elevation (m)',
+           [o.altitude_m, o.lower_elevation_m, o.upper_elevation_m].filter(function (x) { return x !== null; }).join(' / ')],
+         ['Coordinates', o.latitude !== null && o.longitude !== null ? o.latitude + ', ' + o.longitude :
+           [o.latitude_raw, o.longitude_raw].filter(Boolean).join(' / ')],
+         ['Conservation', o.conservation_code ? o.conservation_code + ' — ' + (o.conservation_status_raw || '') : o.conservation_status_raw],
+         ['Habitat / life form', [o.habitat, o.life_form].filter(Boolean).join(' · ')],
+         ['Uses', o.uses], ['Remarks', o.remarks], ['Distribution note', o.distribution_note],
+         ['Reference ID', o.reference_code], ['Provenance', o.provenance_note]
+        ].forEach(function (p) { okv.appendChild(detailRow(p[0], p[1])); });
+        card.appendChild(okv);
+        var attrs = (d.attributes || []).filter(function (a) { return a.occurrence_id === o.occurrence_id; });
+        if (attrs.length) {
+          var ah = el('h3', 'Additional source attributes (' + attrs.length + ')');
+          ah.style.marginTop = '10px'; card.appendChild(ah);
+          var akv = el('div', null, 'detail-kv');
+          attrs.slice(0, 30).forEach(function (a) { akv.appendChild(detailRow(a.attribute_key, a.attribute_value)); });
+          card.appendChild(akv);
+        }
+        var flags = (d.dq_issues || []).filter(function (i) { return i.occurrence_id === o.occurrence_id; });
+        if (flags.length) {
+          var fh = el('h3', 'DQ flags (' + flags.length + ')'); fh.style.marginTop = '10px';
+          card.appendChild(fh);
+          flags.slice(0, 12).forEach(function (f) {
+            card.appendChild(el('div', f.rule_id + ' [' + f.severity + '] ' + f.message +
+              (f.clarification_id ? ' (' + f.clarification_id + ')' : ''), 'hint'));
+          });
+        }
+        body.appendChild(card);
+      });
+      get('drawer').classList.remove('hidden');
+      get('overlay').classList.remove('hidden');
+      setStatus('ready', 'ready');
+    }).catch(function (err) { setStatus('error', 'species error'); console.error(err); });
+  }
+
+  function closeDrawer() {
+    get('drawer').classList.add('hidden');
+    get('overlay').classList.add('hidden');
+  }
+
+  function syncForm() {
+    var map = {
+      'f-q': 'q', 'f-country': 'country', 'f-admin1': 'admin1', 'f-admin2': 'admin2',
+      'f-group': 'group', 'f-family': 'family', 'f-status': 'status', 'f-year': 'year',
+      'f-min-elev': 'min_elev', 'f-max-elev': 'max_elev', 'f-reference': 'reference'
+    };
+    Object.keys(map).forEach(function (id) { get(id).value = state.filters[map[id]] || ''; });
+    get('f-in-scope').checked = state.filters.in_scope === 'true';
+  }
+
+  function applyFilters() {
+    state.page = 1;
+    state.filters = filtersFromForm();
+    var qs = filterQuery();
+    get('export-csv').href = '/api/export?format=csv' + (qs ? '&' + qs : '');
+    get('export-json').href = '/api/export?format=json' + (qs ? '&' + qs : '');
+    var active = state.tab;
+    if (active === 'geography') loadGeography();
+    else if (active === 'taxa') loadTaxa();
+    else if (active === 'records') loadRecords();
+    else if (active === 'dq') loadDQ();
+    else loadOverview();
+  }
+
+  function switchTab(tab) {
+    state.tab = tab;
+    document.querySelectorAll('.tab').forEach(function (b) {
+      var on = b.getAttribute('data-tab') === tab;
+      b.classList.toggle('active', on); b.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+    document.querySelectorAll('.panel').forEach(function (p) {
+      p.classList.toggle('hidden', p.id !== 'panel-' + tab);
+    });
+    if (tab === 'geography') loadGeography();
+    else if (tab === 'taxa') loadTaxa();
+    else if (tab === 'records') loadRecords();
+    else if (tab === 'dq') loadDQ();
+  }
+
+  function init() {
+    get('theme-btn').addEventListener('click', function () {
+      var next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+      document.documentElement.setAttribute('data-theme', next);
+      localStorage.setItem('biodiv-theme', next);
+    });
+    document.querySelectorAll('.tab').forEach(function (b) {
+      b.addEventListener('click', function () { switchTab(b.getAttribute('data-tab')); });
+    });
+    get('apply-btn').addEventListener('click', applyFilters);
+    get('reset-btn').addEventListener('click', function () {
+      state.filters = {}; syncForm(); applyFilters();
+    });
+    ['f-q', 'f-year', 'f-min-elev', 'f-max-elev', 'f-reference'].forEach(function (id) {
+      get(id).addEventListener('keydown', function (e) { if (e.key === 'Enter') applyFilters(); });
+    });
+    ['f-country', 'f-admin1', 'f-admin2', 'f-group', 'f-status', 'f-in-scope'].forEach(function (id) {
+      get(id).addEventListener('change', applyFilters);
+    });
+    get('prev-btn').addEventListener('click', function () {
+      state.page = Math.max(1, state.page - 1); loadRecords();
+    });
+    get('next-btn').addEventListener('click', function () {
+      state.page += 1; loadRecords();
+    });
+    get('drawer-close').addEventListener('click', closeDrawer);
+    get('overlay').addEventListener('click', closeDrawer);
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeDrawer(); });
+
+    setStatus('busy', 'loading');
+    api('/api/health').then(function (h) {
+      if (h.status !== 'ok') throw new Error(h.error || 'unhealthy');
+      return loadOverview();
+    }).catch(function (err) { setStatus('error', 'backend unavailable'); console.error(err); });
+  }
+
+  document.addEventListener('DOMContentLoaded', init);
+})();

@@ -1,0 +1,591 @@
+# Versioned, config-driven Excel -> canonical field mapping.
+# Column letters disambiguate duplicated/typo headers; expected_header guards against
+# silent column drift when the source workbook is refreshed.
+# Any populated column not listed here is preserved in occurrence_attribute and
+# counted in the ingestion data-quality report (no silent data loss).
+version: "1.0.0-draft"
+common_transforms:
+  text: [trim, collapse_nbsp, fix_mojibake, null_if_na]
+  numeric: [trim, parse_number]
+  conservation: [normalize_iucn_status]
+  geo: [resolve_geo_alias]
+  coords: [parse_coordinate]
+  elevation: [parse_elevation]
+
+sheets:
+  Fishes:
+    taxon_group: Fishes
+    expected_headers:
+      A: Year
+      D: Species name
+      P: Country
+      Q: State/UT
+      S: District
+      AK: Conservation status
+    fields:
+      year: A
+      reference_code: B
+      discipline: C
+      reported_name: D
+      author: E
+      kingdom: F
+      phylum: G
+      class_name: H
+      order_name: I
+      family: J
+      rank: K
+      common_name_en: L
+      common_name_hi: M
+      vernacular_name: N
+      life_form: O
+      country_raw: P
+      admin1_raw: Q
+      region_raw: R
+      admin2_raw: S
+      protected_area: T
+      location: U
+      altitude_m: W
+      lower_elevation_m: X
+      upper_elevation_m: Y
+      latitude_raw: Z
+      longitude_raw: AA
+      distribution_note: AB
+      methodology: AC
+      results: AD
+      recommendation: AE
+      uses: AF
+      conservation_status_raw: AK
+    attributes: {V: river}
+
+  Mollusca:
+    taxon_group: Mollusca
+    expected_headers:
+      A: Reference_ID
+      B: Name (in the literature)
+      C: Accepted Name (Mollusca Base)
+      R: Country
+      S: State
+      U: District
+      AI: Conservation Status
+    fields:
+      reference_code: A
+      reported_name: B
+      accepted_name: C
+      genus: D
+      species_epithet: E
+      author: F
+      rank: G
+      phylum: H
+      class_name: I
+      order_name: K
+      family: L
+      common_name_en: N
+      habitat: O
+      country_raw: R
+      admin1_raw: S
+      region_raw: T
+      admin2_raw: U
+      protected_area: V
+      location: W
+      altitude_m: X
+      lower_elevation_m: Y
+      upper_elevation_m: Z
+      latitude_raw: AA
+      longitude_raw: AB
+      methodology: AC
+      remarks: AD
+      distribution_note: AH
+      conservation_status_raw: AI
+      recommendation: AJ
+    attributes: {J: subclass, M: subfamily, P: feeding_attribute, Q: functional_group,
+                 AF: parts_used, AG: ailments, AE: habitat_other_remarks}
+
+  virus:
+    taxon_group: virus
+    expected_headers:
+      A: Year
+      B: Reference_ID
+      D: Species_name_Publications
+      F: Taxonomic Harmonization_ICTV_Database
+      N: Country
+      O: State
+      Q: District
+    fields:
+      year: A
+      reference_code: B
+      discipline: C
+      reported_name: D
+      accepted_name: F
+      genus: H
+      rank: I
+      family: J
+      country_raw: N
+      admin1_raw: O
+      region_raw: P
+      admin2_raw: Q
+      location: S
+      latitude_raw: T
+      longitude_raw: U
+      recommendation: V
+      methodology: W
+      results: X
+    attributes: {E: strain_name, G: genome_information, K: group, L: host,
+                 M: vector, R: new_district, Y: disease}
+
+  Reptiles:
+    taxon_group: Reptiles
+    expected_headers:
+      A: Ref_ID
+      B: Year
+      D: Scientific_Name
+      Y: Distribution (Country)
+      Z: Distribution(State)
+      AA: Distribution(District)
+      S: IUCN Red List
+    fields:
+      reference_code: A
+      year: B
+      reported_name: D
+      genus: E
+      species_epithet: F
+      author: G
+      rank: I
+      family: J
+      order_name: L
+      life_form: N
+      synonyms: O
+      common_name_en: P
+      vernacular_name: Q
+      population_trend: R
+      conservation_status_raw: S
+      cites_category: T
+      wpa1972: U
+      habitat: V
+      country_raw: Y
+      admin1_raw: Z
+      admin2_raw: AA
+      location: AB
+      latitude_raw: AC
+      longitude_raw: AD
+      protected_area: AE
+      lower_elevation_m: AF
+      upper_elevation_m: AG
+      uses: AH
+    attributes: {C: taxonomic_source, H: sub_species, K: group, M: sub_order,
+                 W: reproduction, X: global_range, AI: threats, AJ: images,
+                 AK: species_description}
+
+  Birds:
+    taxon_group: Birds
+    expected_headers:
+      A: Year
+      B: Reference_ID
+      F: Species_Name_In_Publication
+      G: Accepted_Nmae_After Taxonomic Hrmoization
+      M: Country
+      N: State/UT
+      P: District
+      AE: Conservation status
+    fields:
+      year: A
+      reference_code: B
+      rank: C
+      family: D
+      reported_name: F
+      accepted_name: G
+      author: H
+      common_name_en: I
+      common_name_hi: J
+      vernacular_name: K
+      life_form: L
+      country_raw: M
+      admin1_raw: N
+      region_raw: O
+      admin2_raw: P
+      protected_area: R
+      location: S
+      altitude_m: T
+      lower_elevation_m: U
+      upper_elevation_m: V
+      latitude_raw: W
+      longitude_raw: X
+      methodology: Y
+      results: Z
+      remarks: AA
+      distribution_note: AB
+      habitat: AC
+      conservation_status_raw: AE
+      recommendation: AF
+    attributes: {E: group, Q: count_correct, AD: feeding_habit}
+
+  Nematodes:
+    taxon_group: Nematodes
+    expected_headers:
+      A: Year
+      B: Reference_ID
+      D: Species_Name_In_Publication
+      F: Taxonomic Harmonization_Accepted_name_Nemys-Database
+      X: Country
+      Y: State\UT
+      AA: District
+    fields:
+      year: A
+      reference_code: B
+      discipline: C
+      reported_name: D
+      synonyms: E
+      accepted_name: F
+      species_epithet: G
+      kingdom: I
+      phylum: J
+      class_name: K
+      order_name: L
+      family: M
+      genus: N
+      author: P
+      rank: Q
+      common_name_en: T
+      common_name_hi: U
+      vernacular_name: V
+      habitat: W
+      country_raw: X
+      admin1_raw: Y
+      region_raw: Z
+      admin2_raw: AA
+      protected_area: AC
+      location: AD
+      altitude_m: AE
+      lower_elevation_m: AF
+      upper_elevation_m: AG
+      latitude_raw: AH
+      longitude_raw: AI
+      methodology: AJ
+      results: AK
+      recommendation: AL
+    attributes: {H: status, O: confidence, R: family_duplicate, S: group,
+                 AB: new_district, AM: publication}
+
+  Algae:
+    taxon_group: Algae
+    expected_headers:
+      A: Reference_ID
+      B: Year
+      D: Accepted name
+      P: Country
+      Q: State
+      S: New_district
+      BF: Conservation status
+    fields:
+      reference_code: A
+      year: B
+      discipline: C
+      accepted_name: D
+      reported_name: D
+      author: E
+      class_name: F
+      family: G
+      distribution_note: H
+      habitat: I
+      rank: J
+      common_name_en: L
+      common_name_hi: M
+      vernacular_name: N
+      life_form: O
+      country_raw: P
+      admin1_raw: Q
+      region_raw: R
+      admin2_raw: S
+      protected_area: T
+      location: U
+      lower_elevation_m: W
+      upper_elevation_m: X
+      latitude_raw: Y
+      longitude_raw: Z
+      methodology: AA
+      results: AB
+      remarks: AC
+      recommendation: AD
+      uses: AG
+      conservation_status_raw: BF
+    attributes: {K: group, AE: parts_used, AF: ailments, AH: doses, AI: resource_type,
+                 AV: flowering_season, AW: fruiting_season, AX: plot_size, AY: no_of_plot,
+                 AZ: density, BA: basal_area, BB:ivi, BE: distribution_range}
+
+  Insects:
+    taxon_group: Insects
+    expected_headers:
+      A: Reference_ID
+      B: Year
+      C: Reported Name
+      D: Accepted Name
+      J: Country
+      K: states
+      L: District
+      S: Lattitude
+    fields:
+      reference_code: A
+      year: B
+      reported_name: C
+      accepted_name: D
+      author: E
+      order_name: F
+      family: G
+      rank: I
+      country_raw: J
+      admin1_raw: K
+      admin2_raw: L
+      location: N
+      protected_area: O
+      lower_elevation_m: P
+      upper_elevation_m: Q
+      altitude_m: R
+      latitude_raw: S
+      longitude_raw: T
+      remarks: U
+      common_name_en: V
+      vernacular_name: W
+      life_form: X
+      habitat: Y
+      endemic_alien: AA
+      methodology: AC
+      distribution_note: AD
+    attributes: {H: comment, M: district_duplicate, Z: habit}
+
+  Fungi:
+    taxon_group: Fungi
+    expected_headers:
+      A: Reference_ID
+      B: Year
+      E: Species
+      F: Accepted name
+      W: Country
+      X: State
+      Z: District
+      AA: Accepted district
+      BH: Conservation status
+    fields:
+      reference_code: A
+      year: B
+      discipline: C
+      reported_name: E
+      accepted_name: F
+      kingdom: H
+      phylum: I
+      class_name: J
+      order_name: K
+      family: L
+      genus: M
+      author: O
+      rank: P
+      common_name_en: T
+      common_name_hi: U
+      vernacular_name: V
+      country_raw: W
+      admin1_raw: X
+      region_raw: Y
+      admin2_raw: Z
+      protected_area: AB
+      location: AC
+      altitude_m: AD
+      lower_elevation_m: AE
+      upper_elevation_m: AF
+      latitude_raw: AG
+      longitude_raw: AH
+      methodology: AI
+      results: AJ
+      remarks: AK
+      recommendation: AL
+      uses: AP
+      conservation_status_raw: BH
+    attributes: {D: discipline_2, G: status, N: confidence, Q: family_duplicate,
+                 R: group, S: habit_habitat, AM: parts_used, AN: ailments, AO: disease_caused,
+                 AQ: resource_type, AY: plot_size, AZ: no_of_plot, BA: density, BB: basal_area,
+                 BC: ivi, BD: phytochemical, BG: distribution_range}
+
+  Pteridophytes:
+    taxon_group: Pteridophytes
+    expected_headers:
+      A: Reference_ID
+      B: Year
+      E: Species
+      H: Accepted name
+      Q: Country
+      S: State
+      T: District
+      U: District_final
+      BM: Conservation status
+    fields:
+      reference_code: A
+      year: B
+      discipline: C
+      reported_name: E
+      author: F
+      rank: G
+      accepted_name: H
+      family: J
+      common_name_en: M
+      common_name_hi: N
+      vernacular_name: O
+      life_form: P
+      country_raw: Q
+      region_raw: R
+      admin1_raw: S
+      admin2_raw: U          # District_final authoritative; T kept as attribute
+      protected_area: V
+      location: W
+      altitude_m: X
+      lower_elevation_m: Y
+      upper_elevation_m: Z
+      latitude_raw: AA       # decimal degrees authoritative; AB DMS kept as attribute
+      longitude_raw: AC      # decimal degrees authoritative; AD DMS kept as attribute
+      methodology: AE
+      results: AF
+      remarks: AH
+      recommendation: AI
+      uses: AK
+      conservation_status_raw: BM
+    attributes: {D: discipline_duplicate, I: author_accepted, K: fuzzy, L: group,
+                 T: district_duplicate, AB: latitude_dms, AD: longitude_dms,
+                 AJ: parts_used, AL: ailments, AM: pharmacological, AN: doses,
+                 AO: resource_type, BB: flowering_season, BC: fruiting_season,
+                 BD: plot_size, BE: no_of_plot, BF: density, BG: basal_area, BH: ivi,
+                 BK: distribution_range, BL: distribution_in_india}
+
+  Amphibians:
+    taxon_group: Amphibians
+    expected_headers:
+      A: Reference_ID
+      B: Year
+      E: Reported name
+      I: Accepted_name
+      P: Country
+      Q: State
+      S: District
+      AP: Conservation status
+    fields:
+      reference_code: A
+      year: B
+      discipline: C
+      reported_name: E
+      accepted_name: I
+      author: J
+      family: K
+      common_name_en: G
+      vernacular_name: N
+      life_form: O
+      country_raw: P
+      admin1_raw: Q
+      region_raw: R
+      admin2_raw: S
+      protected_area: T
+      location: U
+      altitude_m: V
+      lower_elevation_m: W
+      upper_elevation_m: X
+      latitude_raw: Y
+      longitude_raw: Z
+      methodology: AA
+      results: AB
+      remarks: AC
+      recommendation: AD
+      uses: AF
+      conservation_status_raw: AP
+    attributes: {D: discipline_2, F: name_in_database, H: comment,
+                 L: distribution_amphibiaweb, M: distribution_asw, AE: parts_used,
+                 AG: resource_type, AK: density, AL: chromosome_number,
+                 AM: no_of_plots, AN: plot_size, AO: distribution_range}
+
+  Lichens:
+    taxon_group: Lichens
+    expected_headers:
+      A: Reference_ID
+      B: Year
+      C: Accepted names
+      E: Rank
+      O: State
+      Q: New district
+      R: District
+      AW: Conservation status
+    fields:
+      reference_code: A
+      year: B
+      reported_name: C
+      accepted_name: C
+      author: D
+      rank: E
+      family: F
+      class_name: G
+      common_name_en: J
+      common_name_hi: K
+      vernacular_name: L
+      life_form: M
+      habitat: N
+      admin1_raw: O          # no Country column in Lichens; inferred from State (DQ-INFO)
+      region_raw: P
+      admin2_raw: Q          # New district authoritative; R District kept as attribute
+      location: S
+      protected_area: T
+      altitude_m: U
+      lower_elevation_m: V
+      upper_elevation_m: W
+      latitude_raw: X
+      longitude_raw: Y
+      methodology: Z
+      results: AA
+      recommendation: AB
+      uses: AF
+      conservation_status_raw: AW
+    attributes: {H: group, I: iucn, R: district_duplicate, AC: parts_used,
+                 AD: ailments, AE: distribution, AG: doses, AH: resource_type,
+                 AU: flowering_season, AV: fruiting_season}
+
+  Annelids:
+    taxon_group: Annelids
+    expected_headers:
+      A: Year
+      B: Reference_ID
+      D: Species_name_in_Publications
+      E: Accepted_name_After_Taxonomic-Harmonization
+      T: Country
+      U: State/UT
+      W: District
+      AR: Conservation_status
+    fields:
+      year: A
+      reference_code: B
+      discipline: C
+      reported_name: D
+      accepted_name: E
+      author: F
+      synonyms: G
+      kingdom: H
+      phylum: I
+      order_name: J
+      class_name: K
+      family: L
+      rank: M
+      common_name_en: N
+      common_name_hi: O
+      vernacular_name: P
+      endemic_alien: Q
+      life_form: S
+      country_raw: T
+      admin1_raw: U
+      region_raw: V
+      admin2_raw: W
+      protected_area: X
+      location: AA
+      altitude_m: AB
+      lower_elevation_m: AC
+      upper_elevation_m: AD
+      latitude_raw: AE
+      longitude_raw: AF
+      distribution_note: AG
+      methodology: AH
+      results: AI
+      remarks: AJ
+      recommendation: AK
+      uses: AM
+      conservation_status_raw: AR
+    attributes: {R: ecological_category, Y: ramsar_sites, Z: lake, AL: distribution_range,
+                 AN: medicinal, AO: edible, AP: religious, AQ: ornamental}

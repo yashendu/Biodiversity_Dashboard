@@ -1,0 +1,53 @@
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: biodiversity
+      POSTGRES_USER: biodiv
+      POSTGRES_PASSWORD: ${BIODIV_DB_PASSWORD:-biodiv_dev}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U biodiv -d biodiversity"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  web:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "6060:5000"
+    environment:
+      BIODIV_DB_HOST: db
+      BIODIV_DB_PORT: "5432"
+      BIODIV_DB_NAME: biodiversity
+      BIODIV_DB_PASSWORD: ${BIODIV_DB_PASSWORD:-biodiv_dev}
+      BIODIV_WEB_DB_USER: biodiv_reader
+    command: >
+      sh -c "python -m app.ingest && gunicorn --bind 0.0.0.0:5000 --workers 2 --timeout 60 app.main:app"
+    volumes:
+      - rawdata:/app/raw
+
+  ingest:
+    build: .
+    profiles: ["manual"]
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      BIODIV_DB_HOST: db
+      BIODIV_DB_PORT: "5432"
+      BIODIV_DB_NAME: biodiversity
+      BIODIV_DB_PASSWORD: ${BIODIV_DB_PASSWORD:-biodiv_dev}
+    command: ["python", "-m", "app.ingest"]
+    volumes:
+      - rawdata:/app/raw
+
+volumes:
+  pgdata:
+  rawdata:

@@ -1,0 +1,162 @@
+# Canonical data definitions and controlled vocabularies.
+# Versioned and loaded into relational master tables at ingestion time.
+# Geographic canonical spellings are seeded from the scientist-validation workbook;
+# entries marked draft_pending_scientist_validation may change after sign-off.
+version: "1.0.0-draft"
+effective_date: "2026-12-24"
+status: draft_pending_scientist_validation
+caveat: >-
+  Boundaries are limited to structured Country / State / Region / District values
+  fully understood from the supplied dataset. Ambiguous tuples are flagged with
+  DQ issues and clarification IDs in the scientist-validation workbook.
+
+canonical_fields:
+  - {name: source_sheet, type: text, required: true, description: "Source workbook sheet name"}
+  - {name: source_row, type: integer, required: true, description: "1-based Excel row number"}
+  - {name: reference_code, type: text, master: publication, description: "Publication/reference identifier"}
+  - {name: year, type: integer, description: "Source publication/observation year"}
+  - {name: discipline, type: text, master: discipline, description: "Scientific discipline"}
+  - {name: taxon_group, type: text, master: taxon_group, required: true, description: "Taxon sheet / functional group"}
+  - {name: reported_name, type: text, required: true, description: "Species name as reported in the publication"}
+  - {name: accepted_name, type: text, description: "Accepted or harmonized scientific name"}
+  - {name: author, type: text, description: "Taxonomic authority"}
+  - {name: synonyms, type: text, description: "Synonyms listed in source"}
+  - {name: rank, type: text, master: taxon_rank, description: "Taxonomic rank"}
+  - {name: kingdom, type: text, description: "Kingdom"}
+  - {name: phylum, type: text, description: "Phylum"}
+  - {name: class_name, type: text, description: "Class"}
+  - {name: order_name, type: text, description: "Order"}
+  - {name: family, type: text, description: "Family"}
+  - {name: genus, type: text, description: "Genus"}
+  - {name: species_epithet, type: text, description: "Species epithet"}
+  - {name: common_name_en, type: text, description: "English/common name"}
+  - {name: common_name_hi, type: text, description: "Hindi name"}
+  - {name: vernacular_name, type: text, description: "Vernacular/local name"}
+  - {name: country_raw, type: text, description: "Verbatim country value from source"}
+  - {name: country, type: text, master: geo_country, description: "Resolved country"}
+  - {name: admin1_raw, type: text, description: "Verbatim State/UT/Province value"}
+  - {name: admin1, type: text, master: geo_admin1, description: "Resolved State/UT/Province"}
+  - {name: region_raw, type: text, description: "Verbatim region/physiographic value"}
+  - {name: admin2_raw, type: text, description: "Verbatim district value"}
+  - {name: admin2, type: text, master: geo_admin2, description: "Resolved district"}
+  - {name: protected_area, type: text, master: geo_site, description: "Protected area / Ramsar site"}
+  - {name: location, type: text, master: geo_site, description: "Locality / site"}
+  - {name: distribution_note, type: text, description: "Verbatim free-text distribution (not parsed into geography)"}
+  - {name: in_himalayan_scope, type: boolean, description: "True when resolved geography is in the scope master"}
+  - {name: altitude_m, type: numeric, description: "Single altitude in metres"}
+  - {name: lower_elevation_m, type: numeric, description: "Lower elevation bound in metres"}
+  - {name: upper_elevation_m, type: numeric, description: "Upper elevation bound in metres"}
+  - {name: latitude, type: numeric, description: "Latitude in decimal degrees (WGS84)"}
+  - {name: longitude, type: numeric, description: "Longitude in decimal degrees (WGS84)"}
+  - {name: latitude_raw, type: text, description: "Verbatim latitude text"}
+  - {name: longitude_raw, type: text, description: "Verbatim longitude text"}
+  - {name: conservation_status_raw, type: text, description: "Verbatim conservation status"}
+  - {name: conservation_code, type: text, master: conservation_status, description: "Normalized IUCN-style code"}
+  - {name: population_trend, type: text, description: "Population trend"}
+  - {name: cites_category, type: text, description: "CITES appendix/category"}
+  - {name: wpa1972, type: text, description: "Wildlife Protection Act 1972 schedule"}
+  - {name: habitat, type: text, description: "Habitat description"}
+  - {name: life_form, type: text, description: "Life form"}
+  - {name: uses, type: text, description: "Uses / parts / ailments"}
+  - {name: remarks, type: text, description: "Source remarks"}
+  - {name: methodology, type: text, description: "Source methodology"}
+  - {name: results, type: text, description: "Source results"}
+  - {name: recommendation, type: text, description: "Source recommendation"}
+  - {name: endemic_alien, type: text, description: "Nativity / endemic / alien / invasive classification"}
+  - {name: raw_payload_hash, type: text, required: true, description: "SHA-256 of the original source row"}
+
+master_tables:
+  geo_country:
+    - {code: IND, name: India, in_scope: true}
+    - {code: NPL, name: Nepal, in_scope: true}
+    - {code: BTN, name: Bhutan, in_scope: true}
+  geo_admin1:
+    # India — Himalayan & Northeast states/UTs observed in the dataset (CL-001 pending)
+    - {name: "Jammu & Kashmir", country: India, type: UT, aliases: ["Jammu And Kashmir", "Jammu and Kashmir"]}
+    - {name: Ladakh, country: India, type: UT, aliases: ["Leh Ladakh"]}
+    - {name: "Himachal Pradesh", country: India, type: State, aliases: []}
+    - {name: Uttarakhand, country: India, type: State, aliases: ["Uttaranchal"]}
+    - {name: Sikkim, country: India, type: State, aliases: []}
+    - {name: "Arunachal Pradesh", country: India, type: State, aliases: []}
+    - {name: Assam, country: India, type: State, aliases: []}
+    - {name: Meghalaya, country: India, type: State, aliases: []}
+    - {name: Manipur, country: India, type: State, aliases: []}
+    - {name: Mizoram, country: India, type: State, aliases: []}
+    - {name: Tripura, country: India, type: State, aliases: []}
+    - {name: "West Bengal", country: India, type: State, aliases: []}
+    # Nepal — provinces (CL-003 pending for district assignments)
+    - {name: Bagmati, country: Nepal, type: Province, aliases: []}
+    - {name: Koshi, country: Nepal, type: Province, aliases: []}
+    - {name: Lumbini, country: Nepal, type: Province, aliases: []}
+    - {name: Madhesh, country: Nepal, type: Province, aliases: ["Madhesh Province"]}
+    - {name: Sudurpashchim, country: Nepal, type: Province, aliases: ["Sudurpashchim Province"]}
+    # Bhutan — country-level only pending dzongkhag master (CL-007)
+    - {name: Bhutan, country: Bhutan, type: CountryLevel, aliases: []}
+  geo_admin2_aliases:
+    # Proposed canonical spellings (draft pending scientist sign-off, CL-006)
+    "Uttarkashi": ["uttar kashi"]
+    "Rudraprayag": ["rudra prayag"]
+    "Leh": ["leh ladakh"]
+    "Udam Singh Nagar": ["udam singh nagar"]
+    "Pithoragarh": ["pithoragarh"]
+    "East Khasi Hills": ["east khasi hills"]
+    "West Jaintia Hills": ["west jaintia hills"]
+    "West Garo Hills": ["west garo hills"]
+    "West Tripura": ["west tripura"]
+    "South Tripura": ["south tripura"]
+    "East Sikkim": ["east sikkim"]
+    "East Siang": ["east siang"]
+    "Lower Subansiri": ["subansiri"]
+    "Sarlahi": ["sarlahi"]
+  region_vocabulary:
+    # Physiographic / macro-regions kept as an attribute, never as admin1/admin2 (CL-005)
+    - North-East
+    - Northeast India
+    - North Eastern India
+    - Eastern Nepal
+    - Southern Nepal
+    - Western Himalaya
+    - North Western Himalayas
+    - Kashmir Himalayas
+    - Kumaun Himalaya
+    - Zanskar Range Mountain
+    - Mid-Hills of Meghalaya
+    - "Tarai, Siwalik, Midhills, Midmountains, High mountains"
+    - Multiple physiographic regions
+    - Eastern, Central
+  conservation_status:
+    - {code: LC, label: "Least Concern", patterns: ["least concern", "least concerned", "\\blc\\b"]}
+    - {code: NT, label: "Near Threatened", patterns: ["near threatened", "near threatned", "\\bnt\\b"]}
+    - {code: VU, label: Vulnerable, patterns: ["vulnerable", "\\bvu\\b"]}
+    - {code: EN, label: Endangered, patterns: ["endangered", "\\ben\\b"]}
+    - {code: CR, label: "Critically Endangered", patterns: ["critically endangered", "\\bcr\\b"]}
+    - {code: DD, label: "Data Deficient", patterns: ["data deficient", "\\bdd\\b"]}
+    - {code: NE, label: "Not Evaluated", patterns: ["not evaluated", "\\bne\\b"]}
+    - {code: INVASIVE, label: "Invasive / Alien (non-IUCN)", patterns: ["invasive", "worst invasive"]}
+    - {code: UNPARSED, label: "Unparsed / Non-standard", patterns: []}
+  taxon_group:
+    - {code: FISHES, name: Fishes, flora_fauna: fauna}
+    - {code: MOLLUSCA, name: Mollusca, flora_fauna: fauna}
+    - {code: VIRUS, name: virus, flora_fauna: microbe}
+    - {code: REPTILES, name: Reptiles, flora_fauna: fauna}
+    - {code: BIRDS, name: Birds, flora_fauna: fauna}
+    - {code: NEMATODES, name: Nematodes, flora_fauna: fauna}
+    - {code: ALGAE, name: Algae, flora_fauna: flora}
+    - {code: INSECTS, name: Insects, flora_fauna: fauna}
+    - {code: FUNGI, name: Fungi, flora_fauna: fungi}
+    - {code: PTERIDOPHYTES, name: Pteridophytes, flora_fauna: flora}
+    - {code: AMPHIBIANS, name: Amphibians, flora_fauna: fauna}
+    - {code: LICHENS, name: Lichens, flora_fauna: fungi}
+    - {code: ANNELIDS, name: Annelids, flora_fauna: fauna}
+  taxon_rank:
+    - {canonical_rank: Species, aliases: ["species"]}
+    - {canonical_rank: Sub-species, aliases: ["sub-species", "subspecies"]}
+    - {canonical_rank: Strain, aliases: ["strain"]}
+    - {canonical_rank: Serotype, aliases: ["serotype"]}
+    - {canonical_rank: Lichen, aliases: ["lichen"]}
+  discipline:
+    - Taxonomy
+    - Ecology
+    - Ethnobiology
+    - "Molecular Biology"
+    - Virology

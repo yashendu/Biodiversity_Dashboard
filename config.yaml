@@ -1,0 +1,60 @@
+app:
+  name: Biodiversity Dashboard
+  host: "0.0.0.0"
+  port: 5000                     # published on host 6060
+  theme: auto
+  disclaimer: >-
+    Phase 1 prototype data is published as provided by the source publications
+    and has not been validated by scientists. Use provenance fields to verify
+    every fact before citing or making management decisions.
+
+data:
+  workbook: dataset/Him Biodiversity Data Sets.xlsx
+  geo_master_workbook: dataset/Biodiversity_Geo_Master_Draft_For_Scientist_Validation.xlsx
+  mappings: dataset/column_mappings.yaml
+  definitions: dataset/data_definitions.yaml
+  rules: quality/rules.yaml
+  raw_dir: raw
+  database_path: data/biodiv.db   # used only when db.backend=sqlite
+
+db:
+  backend: postgresql             # postgresql (day-one scalable) | sqlite (offline prototype)
+  host: db                        # compose service name; localhost for host-run dev
+  port: 5432
+  name: biodiversity
+  user: biodiv
+  password_env: BIODIV_DB_PASSWORD
+  connect_timeout: 10
+
+scope:
+  countries: [India, Nepal, Bhutan]
+  include_groups: [Fishes, Mollusca, virus, Reptiles, Birds, Nematodes, Algae,
+                   Insects, Fungi, Pteridophytes, Amphibians, Lichens, Annelids]
+  exclude_groups: []
+
+limits:
+  page_size: 50
+  max_page_size: 200
+  export_max_rows: 10000
+
+ingestion:                        # Phase 2 hooks (not active in prototype)
+  sources: []
+  keywords: []
+  schedule_cron: "0 3 * * *"
+
+ai:                               # pluggable LLM provider (DDD-16; Phase 2+)
+  provider: ollama                # ollama | openai_compatible
+  base_url: "http://host.docker.internal:11434"
+  generate_model: "llama3.1:8b"
+  embed_model: "nomic-embed-text"
+  temperature: 0.0
+  timeout_s: 120
+  prompt_templates: prompts.yaml
+
+security:
+  session_secret_env: BIODIV_SECRET_KEY
+  rbac_enabled: false
+
+integrity:
+  error_log: structured_json
+  self_healing: false
