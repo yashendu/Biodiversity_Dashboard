@@ -19,7 +19,8 @@
   };
   var state = {
     overview: null, page: 1, pageSize: 50, filters: {}, tab: 'overview',
-    map: null, mapLayers: null, mapPoints: null, mapMarkers: {}, mapLoaded: false
+    map: null, mapLayers: null, mapPoints: null, mapMarkers: {}, mapLoaded: false,
+    lastFocus: null
   };
 
   function el(tag, text, cls) {
@@ -506,15 +507,23 @@
         }
         body.appendChild(card);
       });
+      state.lastFocus = document.activeElement;
+      state.prevOverflow = document.body.style.overflow;
+      document.body.style.overflow = 'hidden';
       get('drawer').classList.remove('hidden');
       get('overlay').classList.remove('hidden');
+      get('drawer-close').focus();
       setStatus('ready', 'ready');
     }).catch(function (err) { setStatus('error', 'species error'); console.error(err); });
   }
 
   function closeDrawer() {
+    if (get('drawer').classList.contains('hidden')) return;
     get('drawer').classList.add('hidden');
     get('overlay').classList.add('hidden');
+    document.body.style.overflow = state.prevOverflow || '';
+    if (state.lastFocus && typeof state.lastFocus.focus === 'function') state.lastFocus.focus();
+    state.lastFocus = null;
   }
 
   function syncForm() {
@@ -548,11 +557,14 @@
     loadActiveTab();
   }
 
-  function switchTab(tab) {
+  function switchTab(tab, focusTab) {
     state.tab = tab;
     document.querySelectorAll('.tab').forEach(function (b) {
       var on = b.getAttribute('data-tab') === tab;
-      b.classList.toggle('active', on); b.setAttribute('aria-selected', on ? 'true' : 'false');
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-selected', on ? 'true' : 'false');
+      b.setAttribute('tabindex', on ? '0' : '-1');
+      if (on && focusTab) b.focus();
     });
     document.querySelectorAll('.panel').forEach(function (p) {
       p.classList.toggle('hidden', p.id !== 'panel-' + tab);
@@ -563,13 +575,34 @@
 
   function init() {
     state.pageSize = autoPageSize();
+    var theme = window.BIODIV_THEME;
+    if (theme) {
+      theme.apply(theme.current());
+      var mq = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)');
+      if (mq && mq.addEventListener) {
+        mq.addEventListener('change', function () {
+          if (!theme.stored()) theme.apply(theme.systemPref());
+        });
+      }
+    }
     get('theme-btn').addEventListener('click', function () {
-      var next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
-      document.documentElement.setAttribute('data-theme', next);
-      localStorage.setItem('biodiv-theme', next);
+      if (theme) theme.toggle();
+      else {
+        var next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+        document.documentElement.setAttribute('data-theme', next);
+      }
     });
-    document.querySelectorAll('.tab').forEach(function (b) {
-      b.addEventListener('click', function () { switchTab(b.getAttribute('data-tab')); });
+    var tabs = Array.prototype.slice.call(document.querySelectorAll('.tab'));
+    tabs.forEach(function (b) {
+      b.addEventListener('click', function () { switchTab(b.getAttribute('data-tab'), false); });
+      b.addEventListener('keydown', function (e) {
+        var i = tabs.indexOf(b), target = null;
+        if (e.key === 'ArrowRight') target = tabs[(i + 1) % tabs.length];
+        else if (e.key === 'ArrowLeft') target = tabs[(i - 1 + tabs.length) % tabs.length];
+        else if (e.key === 'Home') target = tabs[0];
+        else if (e.key === 'End') target = tabs[tabs.length - 1];
+        if (target) { e.preventDefault(); switchTab(target.getAttribute('data-tab'), true); }
+      });
     });
     get('apply-btn').addEventListener('click', applyFilters);
     get('reset-btn').addEventListener('click', function () {
@@ -590,7 +623,16 @@
     get('map-fit').addEventListener('click', fitMapToData);
     get('drawer-close').addEventListener('click', closeDrawer);
     get('overlay').addEventListener('click', closeDrawer);
-    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeDrawer(); });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') closeDrawer();
+      if (e.key === 'Tab' && !get('drawer').classList.contains('hidden')) {
+        var items = get('drawer').querySelectorAll('button, [href], input, select, [tabindex]:not([tabindex="-1"])');
+        if (!items.length) return;
+        var first = items[0], last = items[items.length - 1];
+        if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+        else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+      }
+    });
     var resizeTimer = null;
     window.addEventListener('resize', function () {
       if (state.map) state.map.invalidateSize();

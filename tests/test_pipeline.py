@@ -156,6 +156,16 @@ def test_api_endpoints(cfg, report):
     assert "हिंदी · MoEFCC · NMHS · HIMAAL".encode("utf-8") not in html.data
     assert b'style="' not in html.data  # CSP style-src 'self' forbids inline style attributes
     assert b"theme-init.js" in html.data
+    assert b'id="i-sun"' in html.data and b'id="i-moon"' in html.data and b'id="i-theme"' not in html.data
+    assert b'id="theme-icon" href="#i-moon"' in html.data
+    assert b'aria-pressed="false"' in html.data
+    assert b'role="tabpanel"' in html.data and b'aria-controls="panel-map"' in html.data
+    assert b'role="status" aria-live="polite"' in html.data
+    assert client.get("/static/favicon.svg").status_code == 200
     assert 'data-map-config=' in html.data.decode("utf-8")
     assert ".svg-sprite { display: none; }" in (ROOT / "app/static/style.css").read_text(encoding="utf-8")
+    theme_js = (ROOT / "app/static/theme-init.js").read_text(encoding="utf-8")
+    assert "#i-sun" in theme_js and "#i-moon" in theme_js and "aria-pressed" in theme_js
     assert html.headers["X-Content-Type-Options"] == "nosniff"
+    assert html.headers["Referrer-Policy"] == "strict-origin-when-cross-origin"
+    assert "geolocation=()" in html.headers["Permissions-Policy"]

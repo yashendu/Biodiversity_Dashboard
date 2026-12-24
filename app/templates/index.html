@@ -3,6 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="{{ branding.portal_subtitle }} — source-transparent species distribution, geography and data-quality explorer.">
+  <meta name="theme-color" content="#143b2e">
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
   <title>{{ branding.portal_title }} · {{ branding.header_title }}</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='vendor/leaflet.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='vendor/markercluster.css') }}">
@@ -17,7 +20,8 @@
     <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></symbol>
     <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3 2 20h20L12 3Z"/><path d="M12 9v5m0 3h.01"/></symbol>
     <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12m0 0 4-4m-4 4-4-4M4 20h16"/></symbol>
-    <symbol id="i-theme" viewBox="0 0 24 24"><path d="M20 14a8 8 0 1 1-10-10 8 8 0 0 0 10 10Z"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M4.9 4.9l2.1 2.1m10 10 2.1 2.1M19.1 4.9 17 7M7 17l-2.1 2.1"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14a8 8 0 1 1-10-10 8 8 0 0 0 10 10Z"/></symbol>
     <symbol id="i-close" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></symbol>
     <symbol id="i-map" viewBox="0 0 24 24"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3V6Zm6-3v15m6-12v15"/></symbol>
     <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 22s7-7.2 7-12a7 7 0 1 0-14 0c0 4.8 7 12 7 12Z"/><circle cx="12" cy="10" r="2.5"/></symbol>
@@ -47,7 +51,7 @@
     </div>
     <div class="header-main">
       <div class="logo-slot" title="{{ branding.logo_placeholder }}" aria-label="{{ branding.logo_placeholder }}">
-        <svg class="icon logo-mark"><use href="#i-leaf"/></svg>
+        <svg class="icon logo-mark" aria-hidden="true"><use href="#i-leaf"/></svg>
         <span class="logo-slot-text">{{ branding.logo_placeholder }}</span>
       </div>
       <div class="header-titles">
@@ -55,9 +59,9 @@
         <p class="institute-subtitle">{{ branding.header_subtitle }}</p>
       </div>
       <div class="header-actions">
-        <span class="status" id="status-bar"><span class="status-dot" id="status-dot"></span><span id="status-text">initializing</span></span>
-        <button class="btn icon-btn" id="theme-btn" type="button" title="Toggle theme" aria-label="Toggle theme">
-          <svg class="icon"><use href="#i-theme"/></svg>
+        <span class="status" id="status-bar" role="status" aria-live="polite"><span class="status-dot" id="status-dot" aria-hidden="true"></span><span id="status-text">initializing</span></span>
+        <button class="btn icon-btn" id="theme-btn" type="button" title="Switch to dark theme" aria-label="Switch to dark theme" aria-pressed="false">
+          <svg class="icon" aria-hidden="true"><use id="theme-icon" href="#i-moon"/></svg>
         </button>
       </div>
     </div>
@@ -72,7 +76,7 @@
 
   <main class="wrap">
     <details class="howto">
-      <summary><svg class="icon"><use href="#i-alert"/></svg> How to Use &amp; Data Caveats</summary>
+      <summary><svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg> How to Use &amp; Data Caveats</summary>
       <div class="howto-body warning">
         <p><strong>Source-as-published prototype:</strong> {{ disclaimer }}</p>
         <p>Geographic boundaries are a draft master derived only from structured columns of the sample workbook and are pending scientist validation (<code>CL-001</code>–<code>CL-020</code>). Every record shows its source sheet, row, and publication/reference ID. Species illustrations are per-group placeholders, not verified photographs. Use the Data Quality tab to inspect coverage, unmapped columns, and flagged issues before citing any figure.</p>
@@ -82,17 +86,17 @@
     <section class="stats" id="stats" aria-label="Dataset summary"></section>
 
     <nav class="tabs" role="tablist" aria-label="Dashboard sections">
-      <button class="tab active" data-tab="overview" role="tab" aria-selected="true" type="button">Overview</button>
-      <button class="tab" data-tab="map" role="tab" aria-selected="false" type="button"><svg class="icon tab-icon"><use href="#i-map"/></svg> Distribution Map</button>
-      <button class="tab" data-tab="geography" role="tab" aria-selected="false" type="button">Geography Explorer</button>
-      <button class="tab" data-tab="taxa" role="tab" aria-selected="false" type="button">Taxa Browser</button>
-      <button class="tab" data-tab="records" role="tab" aria-selected="false" type="button">Search &amp; Records</button>
-      <button class="tab" data-tab="dq" role="tab" aria-selected="false" type="button">Data Quality</button>
+      <button class="tab active" id="tab-overview" data-tab="overview" role="tab" aria-selected="true" aria-controls="panel-overview" tabindex="0" type="button">Overview</button>
+      <button class="tab" id="tab-map" data-tab="map" role="tab" aria-selected="false" aria-controls="panel-map" tabindex="-1" type="button"><svg class="icon tab-icon" aria-hidden="true"><use href="#i-map"/></svg> Distribution Map</button>
+      <button class="tab" id="tab-geography" data-tab="geography" role="tab" aria-selected="false" aria-controls="panel-geography" tabindex="-1" type="button">Geography Explorer</button>
+      <button class="tab" id="tab-taxa" data-tab="taxa" role="tab" aria-selected="false" aria-controls="panel-taxa" tabindex="-1" type="button">Taxa Browser</button>
+      <button class="tab" id="tab-records" data-tab="records" role="tab" aria-selected="false" aria-controls="panel-records" tabindex="-1" type="button">Search &amp; Records</button>
+      <button class="tab" id="tab-dq" data-tab="dq" role="tab" aria-selected="false" aria-controls="panel-dq" tabindex="-1" type="button">Data Quality</button>
     </nav>
 
     <details class="filters card" id="filters-card" open>
       <summary class="filters-summary">
-        <span><svg class="icon"><use href="#i-filter"/></svg> Filters <span class="muted" id="filter-active"></span></span>
+        <span><svg class="icon" aria-hidden="true"><use href="#i-filter"/></svg> Filters <span class="muted" id="filter-active"></span></span>
         <span class="filter-toggle-label">Show / hide</span>
       </summary>
       <div class="filters-inner">
@@ -142,15 +146,15 @@
         </div>
         <div class="filter-actions">
           <label class="check"><input id="f-in-scope" type="checkbox"> In-scope geography only</label>
-          <button class="btn" id="apply-btn" type="button"><svg class="icon"><use href="#i-search"/></svg> Apply filters</button>
+          <button class="btn" id="apply-btn" type="button"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg> Apply filters</button>
           <button class="btn ghost" id="reset-btn" type="button">Reset</button>
-          <a class="btn ghost" id="export-csv" href="/api/export?format=csv"><svg class="icon"><use href="#i-download"/></svg> CSV</a>
+          <a class="btn ghost" id="export-csv" href="/api/export?format=csv"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg> CSV</a>
           <a class="btn ghost" id="export-json" href="/api/export?format=json">JSON</a>
         </div>
       </div>
     </details>
 
-    <section class="panel" id="panel-overview">
+    <section class="panel" id="panel-overview" role="tabpanel" aria-labelledby="tab-overview" tabindex="0">
       <div class="grid-3">
         <div class="card"><h2>Records by taxon group</h2><div id="chart-group" class="bars"></div></div>
         <div class="card"><h2>Records by country</h2><div id="chart-country" class="bars"></div></div>
@@ -159,11 +163,11 @@
       <div class="card"><h2>Top states / provinces</h2><div id="chart-admin1" class="bars"></div></div>
     </section>
 
-    <section class="panel hidden" id="panel-map">
+    <section class="panel hidden" id="panel-map" role="tabpanel" aria-labelledby="tab-map" tabindex="0">
       <div class="card map-card">
         <div class="row-between map-head">
           <div>
-            <h2><svg class="icon inline-icon"><use href="#i-pin"/></svg> Species distribution map <span class="muted" id="map-count"></span></h2>
+            <h2><svg class="icon inline-icon" aria-hidden="true"><use href="#i-pin"/></svg> Species distribution map <span class="muted" id="map-count"></span></h2>
             <p class="hint">Georeferenced occurrence points from the filtered dataset. Click a marker for species and provenance details.</p>
           </div>
           <div class="map-controls">
@@ -184,7 +188,7 @@
       </div>
     </section>
 
-    <section class="panel hidden" id="panel-geography">
+    <section class="panel hidden" id="panel-geography" role="tabpanel" aria-labelledby="tab-geography" tabindex="0">
       <div class="card">
         <h2>Country → State / Province → District</h2>
         <p class="hint">Select a level to drill down and apply it as a global filter.</p>
@@ -192,7 +196,7 @@
       </div>
     </section>
 
-    <section class="panel hidden" id="panel-taxa">
+    <section class="panel hidden" id="panel-taxa" role="tabpanel" aria-labelledby="tab-taxa" tabindex="0">
       <div class="card">
         <h2>Taxon hierarchy</h2>
         <p class="hint">Groups, families, genera and species observed in the source data.</p>
@@ -200,7 +204,7 @@
       </div>
     </section>
 
-    <section class="panel hidden" id="panel-records">
+    <section class="panel hidden" id="panel-records" role="tabpanel" aria-labelledby="tab-records" tabindex="0">
       <div class="card">
         <div class="row-between">
           <h2>Filtered occurrence records <span class="muted" id="records-count"></span></h2>
@@ -213,8 +217,8 @@
         <div class="table-scroll">
           <table id="records-table">
             <thead><tr>
-              <th>Species</th><th>Group</th><th>Country / State / District</th>
-              <th>Status</th><th>Year</th><th>Elevation (m)</th><th>Reference</th><th>Source</th>
+              <th scope="col">Species</th><th scope="col">Group</th><th scope="col">Country / State / District</th>
+              <th scope="col">Status</th><th scope="col">Year</th><th scope="col">Elevation (m)</th><th scope="col">Reference</th><th scope="col">Source</th>
             </tr></thead>
             <tbody id="records-body"></tbody>
           </table>
@@ -222,13 +226,13 @@
       </div>
     </section>
 
-    <section class="panel hidden" id="panel-dq">
+    <section class="panel hidden" id="panel-dq" role="tabpanel" aria-labelledby="tab-dq" tabindex="0">
       <div class="grid-2">
         <div class="card"><h2>DQ rules triggered</h2><div id="dq-rules" class="bars"></div></div>
         <div class="card"><h2>Data usability</h2><div id="dq-usability" class="kv"></div></div>
       </div>
-      <div class="card"><h2>Unmapped source columns</h2><p class="hint">Populated columns outside the canonical mapping are stored as occurrence attributes, never dropped.</p><div class="table-scroll"><table id="unmapped-table"><thead><tr><th>Sheet</th><th>Column</th><th>Exact header</th></tr></thead><tbody id="unmapped-body"></tbody></table></div></div>
-      <div class="card"><h2>Sample DQ issues</h2><div class="table-scroll"><table id="issues-table"><thead><tr><th>Rule</th><th>Severity</th><th>Source</th><th>Field</th><th>Message</th><th>Clarification</th></tr></thead><tbody id="issues-body"></tbody></table></div></div>
+      <div class="card"><h2>Unmapped source columns</h2><p class="hint">Populated columns outside the canonical mapping are stored as occurrence attributes, never dropped.</p><div class="table-scroll"><table id="unmapped-table"><thead><tr><th scope="col">Sheet</th><th scope="col">Column</th><th scope="col">Exact header</th></tr></thead><tbody id="unmapped-body"></tbody></table></div></div>
+      <div class="card"><h2>Sample DQ issues</h2><div class="table-scroll"><table id="issues-table"><thead><tr><th scope="col">Rule</th><th scope="col">Severity</th><th scope="col">Source</th><th scope="col">Field</th><th scope="col">Message</th><th scope="col">Clarification</th></tr></thead><tbody id="issues-body"></tbody></table></div></div>
     </section>
   </main>
 
@@ -238,7 +242,7 @@
   <div class="drawer hidden" id="drawer" role="dialog" aria-modal="true" aria-label="Species information card">
     <div class="drawer-head">
       <h2 id="drawer-title">Species information</h2>
-      <button class="btn icon-btn" id="drawer-close" type="button" aria-label="Close"><svg class="icon"><use href="#i-close"/></svg></button>
+      <button class="btn icon-btn" id="drawer-close" type="button" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
     </div>
     <div class="drawer-body" id="drawer-body"></div>
   </div>
