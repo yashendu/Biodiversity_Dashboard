@@ -150,7 +150,9 @@ def test_api_endpoints(cfg, report):
     assert b"How to Use" in html.data
     assert b"Govind Ballabh Pant" in html.data
     assert b"Distribution Map" in html.data
-    assert b"<footer" not in html.data
+    assert b"Prototype developed by Blooms Mobility Technologies for GBPIHED." in html.data
+    assert b"Content owned and maintained by G.B. Pant National Institute of Himalayan Environment." in html.data
+    assert b'class="master-footer"' in html.data
     assert b'style="' not in html.data  # CSP style-src 'self' forbids inline style attributes
     assert b"theme-init.js" in html.data
     assert 'data-map-config=' in html.data.decode("utf-8")
