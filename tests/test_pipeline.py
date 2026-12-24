@@ -153,6 +153,7 @@ def test_api_endpoints(cfg, report):
     assert b"Prototype developed by Blooms Mobility Technologies for GBPIHED." in html.data
     assert b"Content owned and maintained by G.B. Pant National Institute of Himalayan Environment." in html.data
     assert b'class="master-footer"' in html.data
+    assert "हिंदी · MoEFCC · NMHS · HIMAAL".encode("utf-8") not in html.data
     assert b'style="' not in html.data  # CSP style-src 'self' forbids inline style attributes
     assert b"theme-init.js" in html.data
     assert 'data-map-config=' in html.data.decode("utf-8")

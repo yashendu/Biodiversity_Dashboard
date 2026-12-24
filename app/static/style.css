@@ -31,8 +31,7 @@ code { background: var(--surface-2); padding: 1px 4px; border-radius: 3px; font-
 .institute-header { background: var(--inst-bg); color: var(--inst-fg);
   border-bottom: 3px solid #c9a24b; }
 .utility-bar { background: rgba(0, 0, 0, .22); border-bottom: 1px solid rgba(255,255,255,.12);
-  font-size: 11px; color: var(--inst-muted); padding: 5px clamp(12px, 2vw, 28px);
-  display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  font-size: 11px; color: var(--inst-muted); padding: 5px clamp(12px, 2vw, 28px); }
 .header-main { max-width: var(--header-max); margin: 0 auto;
   padding: clamp(10px, 1.6vw, 18px) clamp(12px, 2vw, 28px);
   display: flex; align-items: center; gap: clamp(10px, 1.5vw, 20px); flex-wrap: wrap; }
@@ -212,7 +211,6 @@ td .link { color: var(--accent); cursor: pointer; text-decoration: underline; ba
 }
 @media (max-width: 768px) {
   .grid-3, .grid-2, .geo-grid { grid-template-columns: 1fr; }
-  .utility-links { display: none; }
   .map-canvas { height: clamp(320px, 52vh, 520px); }
 }
 @media (max-width: 480px) {
