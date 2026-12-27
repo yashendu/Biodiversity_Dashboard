@@ -2,6 +2,8 @@
 (function () {
   'use strict';
 
+  var BASE = document.documentElement.getAttribute('data-base') || '';
+
   var GROUP_COLORS = {
     'Birds': '#c0392b', 'Fishes': '#2471a3', 'Reptiles': '#7d3c98',
     'Amphibians': '#16a085', 'Mammals': '#d35400', 'Insects': '#b7950b',
@@ -18,10 +20,11 @@
     'Lichens': 'sp-lichens', 'Virus': 'sp-virus'
   };
   var state = {
-    overview: null, page: 1, pageSize: 50, filters: {}, tab: 'overview',
+    overview: null, page: 1, pageSize: 50, filters: {}, tab: 'map',
     map: null, mapLayers: null, mapPoints: null, mapMarkers: {}, mapLoaded: false,
     lastFocus: null
   };
+  var hooks = { discovery: null };
 
   function el(tag, text, cls) {
     var node = document.createElement(tag);
@@ -50,7 +53,7 @@
   function get(id) { return document.getElementById(id); }
 
   function api(path) {
-    return fetch(path, { headers: { 'Accept': 'application/json' } }).then(function (r) {
+    return fetch(BASE + path, { headers: { 'Accept': 'application/json' } }).then(function (r) {
       if (!r.ok) throw new Error('HTTP ' + r.status);
       return r.json();
     });
@@ -101,17 +104,17 @@
   function renderStats(o) {
     var s = o.stats || {};
     var items = [
-      ['Records', s.records], ['Species', state.overview.species_count],
-      ['Taxon groups', s.groups], ['Countries', s.countries],
-      ['States / Provinces', s.admin1_count], ['Districts', s.admin2_count],
-      ['Publications', s.publications], ['With coordinates', s.with_coords],
-      ['With elevation', s.with_elevation], ['With status', s.with_status]
+      ['Records', s.records, 'provided dataset'],
+      ['Species', state.overview.species_count, (s.groups || 0) + ' taxonomic groups'],
+      ['Publications', s.publications, 'cited sources'],
+      ['Countries', s.countries, s.admin1_count + ' states · ' + s.admin2_count + ' districts']
     ];
     var box = get('stats'); clear(box);
     items.forEach(function (pair) {
       var card = el('div', null, 'stat');
       card.appendChild(el('div', pair[1] === undefined ? '—' : String(pair[1]), 'num'));
       card.appendChild(el('div', pair[0], 'lbl'));
+      card.appendChild(el('div', pair[2], 'stat-note'));
       box.appendChild(card);
     });
   }
@@ -315,10 +318,15 @@
     if (state.map) return;
     var cfg = {};
     try { cfg = JSON.parse(get('map').getAttribute('data-map-config') || '{}'); } catch (e) {}
-    var map = L.map('map', { scrollWheelZoom: false }).setView(cfg.default_center || [28, 84], cfg.default_zoom || 5);
-    L.tileLayer(cfg.tile_url || 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      attribution: cfg.tile_attribution || '&copy; OpenStreetMap contributors',
-      maxZoom: 18
+    var minZoom = cfg.min_zoom || 3;
+    var maxZoom = cfg.max_zoom || 16;
+    var map = L.map('map', { scrollWheelZoom: false, minZoom: minZoom, maxZoom: maxZoom })
+      .setView(cfg.default_center || [28, 84], cfg.default_zoom || 5);
+    L.tileLayer(cfg.tile_url, {
+      attribution: cfg.tile_attribution || '&copy; NIC BharatMaps, Govt. of India',
+      minZoom: minZoom,
+      maxZoom: maxZoom,
+      noWrap: true
     }).addTo(map);
     state.mapLayers = L.markerClusterGroup({ showCoverageOnHover: false, maxClusterRadius: 42 });
     map.addLayer(state.mapLayers);
@@ -437,47 +445,88 @@
     return frag;
   }
 
+  function speciesPicture(speciesId, group) {
+    var m = (window.BIODIV_MEDIA || {})[speciesId];
+    var pic = el('div', null, m ? 'sp-picture web-photo' : 'sp-picture placeholder');
+    if (m && m.local_file) {
+      var img = document.createElement('img');
+      img.src = BASE + '/static/' + m.local_file;
+      img.alt = 'Illustrative photograph of ' + m.dataset_name + ' from ' + m.provider + ' (' + m.license + ')';
+      img.loading = 'lazy';
+      pic.appendChild(img);
+      var cap = el('div', null, 'sp-picture-caption');
+      cap.appendChild(el('span', 'Public web image · ' + m.provider + ' · ' + m.license + ' · ' + m.author));
+      var link = el('a', 'Source & license ↗', 'sp-credit-link');
+      link.href = m.file_page; link.target = '_blank'; link.rel = 'noopener noreferrer';
+      cap.appendChild(link);
+      pic.appendChild(cap);
+    } else {
+      pic.appendChild(illustrationFor(group, 'sp-illustration'));
+      pic.appendChild(el('span', 'Provided dataset · taxon-group illustration placeholder (not a verified photograph)', 'sp-picture-caption'));
+    }
+    return pic;
+  }
+
   function openSpecies(speciesId) {
     setStatus('busy', 'loading species');
     api('/api/species/' + encodeURIComponent(speciesId)).then(function (d) {
+      state.activeSpecies = speciesId;
       var sp = d.species;
       var title = sp.accepted_name || sp.reported_name;
       get('drawer-title').textContent = title;
       var body = get('drawer-body'); clear(body);
+      var media = (window.BIODIV_MEDIA || {})[speciesId];
 
+      /* Depth 1: Story — visual identity and published narrative fields only */
       var hero = el('div', null, 'sp-hero');
-      var pic = el('div', null, 'sp-picture');
-      pic.appendChild(illustrationFor(sp.taxon_group));
-      pic.appendChild(el('span', 'Group illustration placeholder · not a verified photograph', 'sp-picture-caption'));
-      hero.appendChild(pic);
+      hero.appendChild(speciesPicture(speciesId, sp.taxon_group));
       var heroBody = el('div', null, 'sp-hero-body');
+      heroBody.appendChild(el('div', 'SPECIES PASSPORT · PROVIDED DATASET', 'sp-eyebrow'));
       heroBody.appendChild(el('h3', title, 'sp-hero-title'));
-      var sub = [sp.taxon_group, sp.family, sp.common_name_en].filter(Boolean).join(' · ');
-      heroBody.appendChild(el('div', sub || 'Taxonomy as published in source', 'sp-hero-sub'));
+      var names = [sp.common_name_en, sp.common_name_hi, sp.vernacular_name].filter(Boolean).join(' · ');
+      heroBody.appendChild(el('div', names || 'Scientific name as published in the source workbook', 'sp-hero-sub'));
       var chips = el('div', null, 'sp-hero-chips');
-      if (sp.taxon_group) chips.appendChild(el('span', sp.taxon_group, 'badge'));
-      if (sp.occurrence_count !== undefined) chips.appendChild(el('span', sp.occurrence_count + ' occurrence(s)', 'badge'));
+      ['Taxon: ' + sp.taxon_group, sp.family, (sp.occurrence_count || 0) + ' occurrence(s)',
+       'Snapshot ' + (sp.report_version || d.report_version || '—')].filter(Boolean).forEach(function (text) {
+        chips.appendChild(el('span', text, 'badge'));
+      });
       heroBody.appendChild(chips);
       hero.appendChild(heroBody);
       body.appendChild(hero);
 
-      var sec = el('div', null, 'detail-section');
-      sec.appendChild(el('h3', 'Taxonomy & names'));
-      var kv = el('div', null, 'detail-kv');
-      [['Reported name', sp.reported_name], ['Accepted name', sp.accepted_name],
-       ['Author', sp.author], ['Rank', sp.rank], ['Group', sp.taxon_group],
-       ['Family', sp.family], ['Genus', sp.genus], ['Common (EN)', sp.common_name_en],
-       ['Hindi', sp.common_name_hi], ['Vernacular', sp.vernacular_name],
-       ['Synonyms', sp.synonyms], ['Occurrences', sp.occurrence_count]
-      ].forEach(function (p) { kv.appendChild(detailRow(p[0], p[1])); });
-      sec.appendChild(kv); body.appendChild(sec);
+      var story = el('section', null, 'detail-section');
+      story.appendChild(el('h3', 'About this species (as published)'));
+      var storyFields = [['Common name (EN)', sp.common_name_en], ['Hindi / vernacular',
+        [sp.common_name_hi, sp.vernacular_name].filter(Boolean).join(' · ')],
+        ['Taxon group', sp.taxon_group], ['Family', sp.family], ['Rank', sp.rank],
+        ['Conservation status', (d.occurrences || []).map(function (o) { return o.conservation_code; })
+          .filter(Boolean).filter(function (v, i, a) { return a.indexOf(v) === i; }).join(', ')],
+        ['Habitat', (d.occurrences || []).map(function (o) { return o.habitat; })
+          .filter(Boolean).filter(function (v, i, a) { return a.indexOf(v) === i; }).join(' · ')],
+        ['Life form', (d.occurrences || []).map(function (o) { return o.life_form; })
+          .filter(Boolean).filter(function (v, i, a) { return a.indexOf(v) === i; }).join(' · ')],
+        ['Uses', (d.occurrences || []).map(function (o) { return o.uses; })
+          .filter(Boolean).filter(function (v, i, a) { return a.indexOf(v) === i; }).join(' · ')]
+      ];
+      var skv = el('div', null, 'detail-kv');
+      storyFields.forEach(function (p) { if (p[1]) skv.appendChild(detailRow(p[0], p[1])); });
+      story.appendChild(skv);
+      story.appendChild(el('p', 'Unverified source-as-published values; not a scientific identification or validation.', 'hint'));
+      body.appendChild(story);
 
+      /* Depth 2: Occurrences — compact source rows, with evidence nested in each */
+      var occSec = el('section', null, 'detail-section');
+      occSec.appendChild(el('h3', 'Occurrences (' + (d.occurrences || []).length + ')'));
       (d.occurrences || []).forEach(function (o, idx) {
-        var card = el('div', null, 'occ-card');
-        card.appendChild(el('h3', 'Occurrence ' + (idx + 1) + ' · ' + o.source_sheet + ' row ' + o.source_row));
+        var card = el('details', null, 'occ-card');
+        card.open = idx === 0;
+        var summary = el('summary', null, 'occ-summary');
+        summary.appendChild(el('span', (idx + 1) + '. ' + [o.country, o.admin1, o.admin2].filter(Boolean).join(' / ') || '(missing)', 'occ-place'));
+        summary.appendChild(el('span', [o.source_sheet + ' #' + o.source_row, o.year || '',
+          o.conservation_code || ''].filter(Boolean).join(' · '), 'occ-ref'));
+        card.appendChild(summary);
         var okv = el('div', null, 'detail-kv');
-        [['Geography', [o.country, o.admin1, o.admin2].filter(Boolean).join(' / ') || '(missing)'],
-         ['Region / site', [o.region, o.protected_area, o.location].filter(Boolean).join(' · ')],
+        [['Region / site', [o.region, o.protected_area, o.location].filter(Boolean).join(' · ')],
          ['Year', o.year], ['Elevation (m)',
            [o.altitude_m, o.lower_elevation_m, o.upper_elevation_m].filter(function (x) { return x !== null; }).join(' / ')],
          ['Coordinates', o.latitude !== null && o.longitude !== null ? o.latitude + ', ' + o.longitude :
@@ -490,23 +539,53 @@
         card.appendChild(okv);
         var attrs = (d.attributes || []).filter(function (a) { return a.occurrence_id === o.occurrence_id; });
         if (attrs.length) {
-          var ah = el('h3', 'Additional source attributes (' + attrs.length + ')');
-          ah.style.marginTop = '10px'; card.appendChild(ah);
+          var attrBox = el('details', null, 'occ-extra');
+          attrBox.appendChild(el('summary', 'Unmapped source attributes (' + attrs.length + ')'));
           var akv = el('div', null, 'detail-kv');
           attrs.slice(0, 30).forEach(function (a) { akv.appendChild(detailRow(a.attribute_key, a.attribute_value)); });
-          card.appendChild(akv);
+          attrBox.appendChild(akv); card.appendChild(attrBox);
         }
         var flags = (d.dq_issues || []).filter(function (i) { return i.occurrence_id === o.occurrence_id; });
         if (flags.length) {
-          var fh = el('h3', 'DQ flags (' + flags.length + ')'); fh.style.marginTop = '10px';
-          card.appendChild(fh);
+          var flagBox = el('details', null, 'occ-extra');
+          flagBox.appendChild(el('summary', 'DQ flags (' + flags.length + ')'));
           flags.slice(0, 12).forEach(function (f) {
-            card.appendChild(el('div', f.rule_id + ' [' + f.severity + '] ' + f.message +
+            flagBox.appendChild(el('div', f.rule_id + ' [' + f.severity + '] ' + f.message +
               (f.clarification_id ? ' (' + f.clarification_id + ')' : ''), 'hint'));
           });
+          card.appendChild(flagBox);
         }
-        body.appendChild(card);
+        occSec.appendChild(card);
       });
+      body.appendChild(occSec);
+
+      /* Depth 3: Evidence & provenance — raw taxonomy, citation, separated web image credit */
+      var ev = el('details', null, 'detail-section evidence-box');
+      ev.appendChild(el('summary', 'Evidence, taxonomy & provenance'));
+      var kv = el('div', null, 'detail-kv');
+      [['Reported name', sp.reported_name], ['Accepted name', sp.accepted_name],
+       ['Author', sp.author], ['Synonyms', sp.synonyms], ['Genus', sp.genus],
+       ['Report version', sp.report_version || d.report_version],
+       ['Scientific provenance', 'Provided GBPIHED source workbook · source_as_published_unverified']
+      ].forEach(function (p) { kv.appendChild(detailRow(p[0], p[1])); });
+      ev.appendChild(kv);
+      var cite = el('p', 'Cite the source publication/reference code and report version from each occurrence; do not cite this prototype as validated.', 'hint');
+      ev.appendChild(cite);
+      if (media) {
+        var imgBox = el('div', null, 'media-credit-box');
+        imgBox.appendChild(el('h4', 'Separate public-web image credit (not scientific evidence)'));
+        var mk = el('div', null, 'detail-kv');
+        [['Provider', media.provider], ['Author', media.author], ['License', media.license],
+         ['Retrieved', media.retrieved_at], ['Purpose', 'Illustration only — not occurrence or identification evidence']
+        ].forEach(function (p) { mk.appendChild(detailRow(p[0], p[1])); });
+        imgBox.appendChild(mk);
+        var ilink = el('a', 'Open Wikimedia Commons file page ↗', 'sp-credit-link');
+        ilink.href = media.file_page; ilink.target = '_blank'; ilink.rel = 'noopener noreferrer';
+        imgBox.appendChild(ilink);
+        ev.appendChild(imgBox);
+      }
+      body.appendChild(ev);
+
       state.lastFocus = document.activeElement;
       state.prevOverflow = document.body.style.overflow;
       document.body.style.overflow = 'hidden';
@@ -514,6 +593,7 @@
       get('overlay').classList.remove('hidden');
       get('drawer-close').focus();
       setStatus('ready', 'ready');
+      syncUrl();
     }).catch(function (err) { setStatus('error', 'species error'); console.error(err); });
   }
 
@@ -524,6 +604,8 @@
     document.body.style.overflow = state.prevOverflow || '';
     if (state.lastFocus && typeof state.lastFocus.focus === 'function') state.lastFocus.focus();
     state.lastFocus = null;
+    state.activeSpecies = null;
+    syncUrl();
   }
 
   function syncForm() {
@@ -538,22 +620,46 @@
 
   function loadActiveTab() {
     var active = state.tab;
-    if (active === 'map') loadMapPoints();
-    else if (active === 'geography') loadGeography();
+    if (active === 'map') {
+      loadMapPoints();
+      if (hooks.discovery) hooks.discovery.loadFeatured();
+    } else if (active === 'gallery') {
+      if (hooks.discovery) hooks.discovery.loadGallery();
+    } else if (active === 'geography') loadGeography();
     else if (active === 'taxa') loadTaxa();
-    else if (active === 'records') loadRecords();
-    else if (active === 'dq') loadDQ();
-    else loadOverview();
+    else if (active === 'evidence') {
+      loadRecords(); loadOverview(); loadDQ();
+    }
+  }
+
+  function syncUrl() {
+    if (!window.history || !window.history.replaceState) return;
+    var params = new URLSearchParams(window.location.search);
+    params.delete('species');
+    if (state.tab !== 'map') params.set('tab', state.tab);
+    else params.delete('tab');
+    Object.keys(state.filters).forEach(function (k) { params.set(k, state.filters[k]); });
+    Object.keys(state.filters).forEach(function (k) { if (!state.filters[k]) params.delete(k); });
+    if (!get('drawer').classList.contains('hidden') && state.activeSpecies) {
+      params.set('species', state.activeSpecies);
+    }
+    var qs = params.toString();
+    window.history.replaceState(null, '', window.location.pathname + (qs ? '?' + qs : ''));
   }
 
   function applyFilters() {
     state.page = 1;
     state.filters = filtersFromForm();
     var qs = filterQuery();
-    get('export-csv').href = '/api/export?format=csv' + (qs ? '&' + qs : '');
-    get('export-json').href = '/api/export?format=json' + (qs ? '&' + qs : '');
-    get('filter-active').textContent = Object.keys(state.filters).length ?
-      '(' + Object.keys(state.filters).length + ' active)' : '';
+    get('export-csv').href = BASE + '/api/export?format=csv' + (qs ? '&' + qs : '');
+    get('export-json').href = BASE + '/api/export?format=json' + (qs ? '&' + qs : '');
+    get('export-slice-csv').href = BASE + '/api/export?format=csv' + (qs ? '&' + qs : '');
+    var n = Object.keys(state.filters).length;
+    get('filter-active').textContent = n ? '(' + n + ' active)' : '';
+    var ribbon = get('context-ribbon');
+    ribbon.classList.toggle('hidden', n === 0);
+    if (hooks.discovery) hooks.discovery.renderRibbon();
+    syncUrl();
     loadActiveTab();
   }
 
@@ -570,11 +676,31 @@
       p.classList.toggle('hidden', p.id !== 'panel-' + tab);
     });
     if (tab === 'map' && state.map) state.map.invalidateSize();
+    syncUrl();
     loadActiveTab();
+  }
+
+  function restoreUrlState() {
+    var params = new URLSearchParams(window.location.search);
+    var tab = params.get('tab');
+    if (tab && document.getElementById('panel-' + tab)) state.tab = tab;
+    var keys = ['q', 'country', 'admin1', 'admin2', 'group', 'family', 'status',
+                'year', 'min_elev', 'max_elev', 'reference'];
+    keys.forEach(function (k) { if (params.get(k)) state.filters[k] = params.get(k); });
+    if (params.get('in_scope') === 'true') state.filters.in_scope = 'true';
   }
 
   function init() {
     state.pageSize = autoPageSize();
+    restoreUrlState();
+    syncForm();
+    var qs = filterQuery();
+    get('export-csv').href = BASE + '/api/export?format=csv' + (qs ? '&' + qs : '');
+    get('export-json').href = BASE + '/api/export?format=json' + (qs ? '&' + qs : '');
+    get('export-slice-csv').href = BASE + '/api/export?format=csv' + (qs ? '&' + qs : '');
+    var ribbon = get('context-ribbon');
+    ribbon.classList.toggle('hidden', Object.keys(state.filters).length === 0);
+    if (hooks.discovery) hooks.discovery.renderRibbon();
     var theme = window.BIODIV_THEME;
     if (theme) {
       theme.apply(theme.current());
@@ -603,6 +729,21 @@
         else if (e.key === 'End') target = tabs[tabs.length - 1];
         if (target) { e.preventDefault(); switchTab(target.getAttribute('data-tab'), true); }
       });
+    });
+    get('hero-search-form').addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      state.filters.q = get('hero-q').value.trim();
+      if (!state.filters.q) delete state.filters.q;
+      syncForm(); applyFilters();
+      switchTab('gallery', false);
+    });
+    get('caveat-toggle').addEventListener('click', function () {
+      get('howto').open = true;
+      get('howto').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+    get('feature-more').addEventListener('click', function () { switchTab('gallery', false); });
+    get('ribbon-clear').addEventListener('click', function () {
+      state.filters = {}; syncForm(); applyFilters();
     });
     get('apply-btn').addEventListener('click', applyFilters);
     get('reset-btn').addEventListener('click', function () {
@@ -649,8 +790,22 @@
     api('/api/health').then(function (h) {
       if (h.status !== 'ok') throw new Error(h.error || 'unhealthy');
       return loadOverview();
+    }).then(function () {
+      switchTab(state.tab, false);
+      var sp = new URLSearchParams(window.location.search).get('species');
+      if (sp) openSpecies(sp);
     }).catch(function (err) { setStatus('error', 'backend unavailable'); console.error(err); });
   }
+
+  window.BIODIV_APP = {
+    BASE: BASE, api: api, state: state, el: el, clear: clear, get: get,
+    syncForm: syncForm, applyFilters: applyFilters, switchTab: switchTab,
+    openSpecies: openSpecies, illustrationFor: illustrationFor,
+    registerDiscovery: function (d) {
+      hooks.discovery = d;
+      if (document.readyState !== 'loading' && state.tab === 'gallery') d.loadGallery();
+    }
+  };
 
   document.addEventListener('DOMContentLoaded', init);
 })();

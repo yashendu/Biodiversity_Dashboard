@@ -67,6 +67,8 @@ def connect(cfg: dict | None = None, role: str = "etl"):
     password = os.environ.get(d["password_env"], "biodiv_dev")
     if role == "reader":
         user = os.environ.get("BIODIV_WEB_DB_USER", "biodiv_reader")
+    elif role == "reviewer":
+        user = os.environ.get("BIODIV_REVIEWER_DB_USER", "biodiv_reviewer")
     conn = psycopg2.connect(
         host=os.environ.get("BIODIV_DB_HOST", d["host"]),
         port=int(os.environ.get("BIODIV_DB_PORT", d["port"])),
@@ -118,17 +120,21 @@ CREATE TRIGGER trg_audit_event_append_only
 
 
 def init_db(conn, cfg: dict | None = None):
-    sql = (ROOT / "migrations" / "001_init.sql").read_text(encoding="utf-8")
-    sql = sql.format(**_placeholders(cfg))
-    if db_backend(cfg) == "sqlite":
-        conn.executescript(sql)
-    else:
+    """Apply every numbered migration in order (idempotent, CREATE IF NOT EXISTS)."""
+    if db_backend(cfg) != "sqlite":
         cur = conn.cursor()
-        cur.execute("CREATE SCHEMA IF NOT EXISTS quality")
-        cur.execute("CREATE SCHEMA IF NOT EXISTS reporting")
-        cur.execute("CREATE SCHEMA IF NOT EXISTS audit")
-        cur.execute(sql)
+        for schema in ("quality", "reporting", "audit"):
+            cur.execute(f"CREATE SCHEMA IF NOT EXISTS {schema}")
         cur.close()
+    ph = _placeholders(cfg)
+    for path in sorted((ROOT / "migrations").glob("*.sql")):
+        sql = path.read_text(encoding="utf-8").format(**ph)
+        if db_backend(cfg) == "sqlite":
+            conn.executescript(sql)
+        else:
+            cur = conn.cursor()
+            cur.execute(sql)
+            cur.close()
     conn.commit()
 
 
@@ -139,9 +145,11 @@ def ensure_roles(conn, cfg: dict | None = None):
     d = _db_settings(cfg)
     pwd = os.environ.get(d["password_env"], "biodiv_dev")
     reader = os.environ.get("BIODIV_WEB_DB_USER", "biodiv_reader")
+    reviewer = os.environ.get("BIODIV_REVIEWER_DB_USER", "biodiv_reviewer")
     writer = d["user"]
     safe_pwd = pwd.replace("'", "''")
     safe_reader = reader.replace("'", "''")
+    safe_reviewer = reviewer.replace("'", "''")
     safe_writer = writer.replace("'", "''")
     conn.autocommit = True
     cur = conn.cursor()
@@ -152,6 +160,9 @@ BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '{safe_reader}') THEN
         CREATE ROLE {safe_reader} LOGIN PASSWORD '{safe_pwd}';
     END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '{safe_reviewer}') THEN
+        CREATE ROLE {safe_reviewer} LOGIN PASSWORD '{safe_pwd}';
+    END IF;
     IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '{safe_writer}') THEN
         CREATE ROLE {safe_writer} LOGIN PASSWORD '{safe_pwd}';
     END IF;
@@ -161,6 +172,21 @@ END $$;
         cur.execute("GRANT SELECT ON ALL TABLES IN SCHEMA reporting TO " + safe_reader)
         cur.execute("ALTER DEFAULT PRIVILEGES IN SCHEMA reporting GRANT SELECT ON TABLES TO " + safe_reader)
         cur.execute("REVOKE ALL ON SCHEMA quality, audit FROM " + safe_reader)
+
+        # Reviewer: read quality + reporting, append decisions and audit events, and
+        # change only the two explicit review status columns. No reporting writes.
+        cur.execute("GRANT USAGE ON SCHEMA quality, reporting, audit TO " + safe_reviewer)
+        cur.execute("GRANT SELECT ON ALL TABLES IN SCHEMA quality, reporting TO " + safe_reviewer)
+        cur.execute("ALTER DEFAULT PRIVILEGES IN SCHEMA quality, reporting "
+                    "GRANT SELECT ON TABLES TO " + safe_reviewer)
+        cur.execute("GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA quality, audit TO " + safe_reviewer)
+        cur.execute("ALTER DEFAULT PRIVILEGES IN SCHEMA quality, audit "
+                    "GRANT USAGE, SELECT ON SEQUENCES TO " + safe_reviewer)
+        cur.execute("GRANT INSERT ON quality.review_decision TO " + safe_reviewer)
+        cur.execute("GRANT UPDATE (resolution_status) ON quality.dq_issue TO " + safe_reviewer)
+        cur.execute("GRANT UPDATE (validation_status) ON quality.geo_admin2 TO " + safe_reviewer)
+        cur.execute("GRANT INSERT ON audit.audit_event TO " + safe_reviewer)
+
         cur.execute("GRANT ALL ON SCHEMA quality, reporting, audit TO " + safe_writer)
     except Exception as exc:  # noqa: BLE001
         log.warning("Role setup skipped (insufficient privileges?): %s", exc)
@@ -175,13 +201,13 @@ def audit(conn, cfg: dict | None = None, *, actor: str, action: str,
     import json
     import datetime as dt
 
-    import psycopg2.extras
-
     ts = dt.datetime.now(dt.timezone.utc).isoformat()
     before_json = json.dumps(before, ensure_ascii=False, default=str)
     after_json = json.dumps(after, ensure_ascii=False, default=str)
     table = _table("a", "audit_event", cfg)
     if db_backend(cfg) == "postgresql":
+        import psycopg2.extras
+
         conn.cursor().execute(
             f"INSERT INTO {table} (occurred_at, actor, action, entity_type, entity_id, "
             "before_json, after_json, correlation_id, reason) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)",

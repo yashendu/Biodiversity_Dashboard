@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="light">
+<html lang="en" data-theme="light" data-base="{{ request.script_root }}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -60,6 +60,7 @@
       </div>
       <div class="header-actions">
         <span class="status" id="status-bar" role="status" aria-live="polite"><span class="status-dot" id="status-dot" aria-hidden="true"></span><span id="status-text">initializing</span></span>
+        {% if admin_enabled %}<a class="btn ghost admin-link" href="{{ url_for('admin_portal') }}">Admin Portal</a>{% endif %}
         <button class="btn icon-btn" id="theme-btn" type="button" title="Switch to dark theme" aria-label="Switch to dark theme" aria-pressed="false">
           <svg class="icon" aria-hidden="true"><use id="theme-icon" href="#i-moon"/></svg>
         </button>
@@ -75,115 +76,109 @@
   </header>
 
   <main class="wrap">
-    <details class="howto">
+    <details class="howto" id="howto">
       <summary><svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg> How to Use &amp; Data Caveats</summary>
       <div class="howto-body warning">
         <p><strong>Source-as-published prototype:</strong> {{ disclaimer }}</p>
-        <p>Geographic boundaries are a draft master derived only from structured columns of the sample workbook and are pending scientist validation (<code>CL-001</code>–<code>CL-020</code>). Every record shows its source sheet, row, and publication/reference ID. Species illustrations are per-group placeholders, not verified photographs. Use the Data Quality tab to inspect coverage, unmapped columns, and flagged issues before citing any figure.</p>
+        <p>Geographic boundaries are a draft master derived only from structured columns of the sample workbook and are pending scientist validation (<code>CL-001</code>–<code>CL-020</code>). Every record shows its source sheet, row, and publication/reference ID. The basemap is NIC BharatMaps (Survey of India 1:50,000-derived), depicting boundaries as per the Government of India; it is for reference only and requires formal Survey of India certification before government publication. Species illustrations are per-group placeholders or attributed public-web photographs; neither constitutes species identification or occurrence evidence. Use <strong>Data &amp; Evidence</strong> to inspect DQ coverage, unmapped columns and provenance before citing any figure.</p>
       </div>
     </details>
 
-    <section class="stats" id="stats" aria-label="Dataset summary"></section>
-
-    <nav class="tabs" role="tablist" aria-label="Dashboard sections">
-      <button class="tab active" id="tab-overview" data-tab="overview" role="tab" aria-selected="true" aria-controls="panel-overview" tabindex="0" type="button">Overview</button>
-      <button class="tab" id="tab-map" data-tab="map" role="tab" aria-selected="false" aria-controls="panel-map" tabindex="-1" type="button"><svg class="icon tab-icon" aria-hidden="true"><use href="#i-map"/></svg> Distribution Map</button>
-      <button class="tab" id="tab-geography" data-tab="geography" role="tab" aria-selected="false" aria-controls="panel-geography" tabindex="-1" type="button">Geography Explorer</button>
-      <button class="tab" id="tab-taxa" data-tab="taxa" role="tab" aria-selected="false" aria-controls="panel-taxa" tabindex="-1" type="button">Taxa Browser</button>
-      <button class="tab" id="tab-records" data-tab="records" role="tab" aria-selected="false" aria-controls="panel-records" tabindex="-1" type="button">Search &amp; Records</button>
-      <button class="tab" id="tab-dq" data-tab="dq" role="tab" aria-selected="false" aria-controls="panel-dq" tabindex="-1" type="button">Data Quality</button>
-    </nav>
-
-    <details class="filters card" id="filters-card" open>
-      <summary class="filters-summary">
-        <span><svg class="icon" aria-hidden="true"><use href="#i-filter"/></svg> Filters <span class="muted" id="filter-active"></span></span>
-        <span class="filter-toggle-label">Show / hide</span>
-      </summary>
-      <div class="filters-inner">
-        <div class="filter-grid">
-          <label class="field grow">Search
-            <input id="f-q" type="search" placeholder="species, family, district, reference ID">
-          </label>
-          <label class="field">Country
-            <select id="f-country"><option value="">All</option></select>
-          </label>
-          <label class="field">State / Province
-            <select id="f-admin1"><option value="">All</option></select>
-          </label>
-          <label class="field">District
-            <select id="f-admin2"><option value="">All</option></select>
-          </label>
-          <label class="field">Taxon group
-            <select id="f-group"><option value="">All</option></select>
-          </label>
-          <label class="field">Family
-            <input id="f-family" type="search" placeholder="any">
-          </label>
-          <label class="field">Status
-            <select id="f-status"><option value="">All</option></select>
-          </label>
-          <label class="field">Year
-            <input id="f-year" type="number" min="1700" max="2100" placeholder="any">
-          </label>
-          <label class="field">Min elev (m)
-            <input id="f-min-elev" type="number" min="0" max="9000" placeholder="any">
-          </label>
-          <label class="field">Max elev (m)
-            <input id="f-max-elev" type="number" min="0" max="9000" placeholder="any">
-          </label>
-          <label class="field">Reference ID
-            <input id="f-reference" type="search" placeholder="NMHS-DB_RP-...">
-          </label>
-          <label class="field">Page size
-            <select id="f-page-size">
-              <option value="auto" selected>Auto (screen)</option>
-              <option value="12">12</option>
-              <option value="25">25</option>
-              <option value="50">50</option>
-              <option value="100">100</option>
-            </select>
-          </label>
-        </div>
-        <div class="filter-actions">
-          <label class="check"><input id="f-in-scope" type="checkbox"> In-scope geography only</label>
-          <button class="btn" id="apply-btn" type="button"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg> Apply filters</button>
-          <button class="btn ghost" id="reset-btn" type="button">Reset</button>
-          <a class="btn ghost" id="export-csv" href="/api/export?format=csv"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg> CSV</a>
-          <a class="btn ghost" id="export-json" href="/api/export?format=json">JSON</a>
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="hero-copy">
+        <p class="hero-eyebrow">Himalayan Biodiversity · India · Nepal · Bhutan</p>
+        <h2 id="hero-title">Discover the species and places behind 215 published records</h2>
+        <p class="hero-sub">A transparent window into 109 species across 13 taxonomic groups, sourced from 67 publications. Start with the map or a species story; open <strong>Data &amp; Evidence</strong> for raw metadata, exports and quality checks.</p>
+        <form class="hero-search" id="hero-search-form" role="search">
+          <svg class="icon" aria-hidden="true"><use href="#i-search"/></svg>
+          <input id="hero-q" type="search" aria-label="Search species, district, family or publication" placeholder="Search a species, district, family or publication…">
+          <button class="btn" type="submit">Explore</button>
+        </form>
+        <div class="hero-meta">
+          <button class="caveat-badge" id="caveat-toggle" type="button">
+            <svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg>
+            Prototype · awaiting scientist validation
+          </button>
+          <span class="hero-provenance-note">Scientific facts: provided source dataset · Images: attributed public web</span>
         </div>
       </div>
-    </details>
-
-    <section class="panel" id="panel-overview" role="tabpanel" aria-labelledby="tab-overview" tabindex="0">
-      <div class="grid-3">
-        <div class="card"><h2>Records by taxon group</h2><div id="chart-group" class="bars"></div></div>
-        <div class="card"><h2>Records by country</h2><div id="chart-country" class="bars"></div></div>
-        <div class="card"><h2>Conservation status</h2><div id="chart-status" class="bars"></div></div>
-      </div>
-      <div class="card"><h2>Top states / provinces</h2><div id="chart-admin1" class="bars"></div></div>
+      <div class="hero-kpis" id="stats" aria-label="Dataset summary"></div>
     </section>
 
-    <section class="panel hidden" id="panel-map" role="tabpanel" aria-labelledby="tab-map" tabindex="0">
-      <div class="card map-card">
-        <div class="row-between map-head">
-          <div>
-            <h2><svg class="icon inline-icon" aria-hidden="true"><use href="#i-pin"/></svg> Species distribution map <span class="muted" id="map-count"></span></h2>
-            <p class="hint">Georeferenced occurrence points from the filtered dataset. Click a marker for species and provenance details.</p>
-          </div>
-          <div class="map-controls">
+    <nav class="tabs" role="tablist" aria-label="Dashboard sections">
+      <button class="tab active" id="tab-map" data-tab="map" role="tab" aria-selected="true" aria-controls="panel-map" tabindex="0" type="button"><svg class="icon tab-icon" aria-hidden="true"><use href="#i-map"/></svg> Distribution Map</button>
+      <button class="tab" id="tab-gallery" data-tab="gallery" role="tab" aria-selected="false" aria-controls="panel-gallery" tabindex="-1" type="button">Species Gallery</button>
+      <button class="tab" id="tab-geography" data-tab="geography" role="tab" aria-selected="false" aria-controls="panel-geography" tabindex="-1" type="button">Geography</button>
+      <button class="tab" id="tab-taxa" data-tab="taxa" role="tab" aria-selected="false" aria-controls="panel-taxa" tabindex="-1" type="button">Taxa</button>
+      <button class="tab" id="tab-evidence" data-tab="evidence" role="tab" aria-selected="false" aria-controls="panel-evidence" tabindex="-1" type="button">Data &amp; Evidence</button>
+    </nav>
+
+    <div class="context-ribbon hidden" id="context-ribbon" aria-label="Active filters">
+      <span class="ribbon-label">Viewing</span>
+      <div class="ribbon-chips" id="ribbon-chips"></div>
+      <a class="btn ghost" id="export-slice-csv" href="{{ request.script_root }}/api/export?format=csv">Export this slice (CSV)</a>
+      <button class="btn ghost" id="ribbon-clear" type="button">Clear</button>
+    </div>
+
+    <section class="panel" id="panel-map" role="tabpanel" aria-labelledby="tab-map" tabindex="0">
+      <div class="explore-split">
+        <div class="card map-card">
+          <div class="row-between map-head">
+            <div>
+              <h2><svg class="icon inline-icon" aria-hidden="true"><use href="#i-pin"/></svg> Where species are recorded <span class="muted" id="map-count"></span></h2>
+              <p class="hint">Georeferenced occurrence points from the provided dataset. Click a marker for species and provenance details.</p>
+              <p class="hint map-compliance">Basemap: NIC BharatMaps, Govt. of India (Survey of India 1:50,000) &middot; boundaries as per Government of India depiction.</p>
+            </div>
             <button class="btn ghost" id="map-fit" type="button">Fit to data</button>
           </div>
-        </div>
-        <div class="map-layout">
-          <div class="map-main">
-            <div id="map" class="map-canvas" role="application" aria-label="Species occurrence distribution map" data-map-config='{{ map_cfg | tojson }}'></div>
-            <div class="map-legend" id="map-legend"></div>
+          <div class="map-layout">
+            <div class="map-main">
+              <div id="map" class="map-canvas" role="application" aria-label="Species occurrence distribution map" data-map-config='{{ map_cfg | tojson }}'></div>
+              <div class="map-legend" id="map-legend"></div>
+            </div>
+            <aside class="map-side">
+              <h3>Mapped species &amp; sites</h3>
+              <p class="hint" id="map-side-note"></p>
+              <div class="list" id="map-side-list"></div>
+            </aside>
           </div>
-          <aside class="map-side">
-            <h3>Mapped species &amp; sites</h3>
-            <p class="hint" id="map-side-note"></p>
-            <div class="list" id="map-side-list"></div>
-          </aside>
+        </div>
+        <div class="card feature-card">
+          <div class="row-between">
+            <div>
+              <h2>Featured species</h2>
+              <p class="hint">Illustrative photographs with source credits; scientific facts remain from the provided dataset.</p>
+            </div>
+            <button class="btn ghost" id="feature-more" type="button">Browse all</button>
+          </div>
+          <div class="feature-grid" id="feature-grid"></div>
+          <p class="hint feature-footnote" id="feature-footnote"></p>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel hidden" id="panel-gallery" role="tabpanel" aria-labelledby="tab-gallery" tabindex="0">
+      <div class="card">
+        <div class="row-between">
+          <div>
+            <h2>Species gallery <span class="muted" id="gallery-count"></span></h2>
+            <p class="hint">One card per species in the provided dataset. Select a card to open its passport: story, occurrences and source evidence.</p>
+          </div>
+          <div class="gallery-controls">
+            <label for="gallery-sort">Sort
+              <select id="gallery-sort"><option value="records">Most records</option><option value="name">Name A–Z</option><option value="group">Taxon group</option></select>
+            </label>
+            <label for="gallery-q">Filter
+              <input id="gallery-q" type="search" placeholder="species or family">
+            </label>
+            <button class="btn" id="gallery-apply" type="button">Apply</button>
+          </div>
+        </div>
+        <div class="species-grid" id="species-grid"></div>
+        <div class="pager">
+          <button class="btn ghost" id="gallery-prev" type="button">Previous</button>
+          <span id="gallery-page-label" class="muted"></span>
+          <button class="btn ghost" id="gallery-next" type="button">Next</button>
         </div>
       </div>
     </section>
@@ -204,10 +199,70 @@
       </div>
     </section>
 
-    <section class="panel hidden" id="panel-records" role="tabpanel" aria-labelledby="tab-records" tabindex="0">
+    <section class="panel hidden" id="panel-evidence" role="tabpanel" aria-labelledby="tab-evidence" tabindex="0">
+      <details class="filters card" id="filters-card">
+        <summary class="filters-summary">
+          <span><svg class="icon" aria-hidden="true"><use href="#i-filter"/></svg> Advanced filters <span class="muted" id="filter-active"></span></span>
+          <span class="filter-toggle-label">Show / hide</span>
+        </summary>
+        <div class="filters-inner">
+          <div class="filter-grid">
+            <label class="field grow">Search
+              <input id="f-q" type="search" placeholder="species, family, district, reference ID">
+            </label>
+            <label class="field">Country
+              <select id="f-country"><option value="">All</option></select>
+            </label>
+            <label class="field">State / Province
+              <select id="f-admin1"><option value="">All</option></select>
+            </label>
+            <label class="field">District
+              <select id="f-admin2"><option value="">All</option></select>
+            </label>
+            <label class="field">Taxon group
+              <select id="f-group"><option value="">All</option></select>
+            </label>
+            <label class="field">Family
+              <input id="f-family" type="search" placeholder="any">
+            </label>
+            <label class="field">Status
+              <select id="f-status"><option value="">All</option></select>
+            </label>
+            <label class="field">Year
+              <input id="f-year" type="number" min="1700" max="2100" placeholder="any">
+            </label>
+            <label class="field">Min elev (m)
+              <input id="f-min-elev" type="number" min="0" max="9000" placeholder="any">
+            </label>
+            <label class="field">Max elev (m)
+              <input id="f-max-elev" type="number" min="0" max="9000" placeholder="any">
+            </label>
+            <label class="field">Reference ID
+              <input id="f-reference" type="search" placeholder="NMHS-DB_RP-...">
+            </label>
+            <label class="field">Page size
+              <select id="f-page-size">
+                <option value="auto" selected>Auto (screen)</option>
+                <option value="12">12</option>
+                <option value="25">25</option>
+                <option value="50">50</option>
+                <option value="100">100</option>
+              </select>
+            </label>
+          </div>
+          <div class="filter-actions">
+            <label class="check"><input id="f-in-scope" type="checkbox"> In-scope geography only</label>
+            <button class="btn" id="apply-btn" type="button"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg> Apply filters</button>
+            <button class="btn ghost" id="reset-btn" type="button">Reset</button>
+            <a class="btn ghost" id="export-csv" href="{{ request.script_root }}/api/export?format=csv"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg> CSV</a>
+            <a class="btn ghost" id="export-json" href="{{ request.script_root }}/api/export?format=json">JSON</a>
+          </div>
+        </div>
+      </details>
+
       <div class="card">
         <div class="row-between">
-          <h2>Filtered occurrence records <span class="muted" id="records-count"></span></h2>
+          <h2>Raw occurrence records <span class="muted" id="records-count"></span></h2>
           <div class="pager">
             <button class="btn ghost" id="prev-btn" type="button">Previous</button>
             <span id="page-label" class="muted"></span>
@@ -224,21 +279,42 @@
           </table>
         </div>
       </div>
-    </section>
 
-    <section class="panel hidden" id="panel-dq" role="tabpanel" aria-labelledby="tab-dq" tabindex="0">
+      <div class="grid-3">
+        <div class="card"><h2>Records by taxon group</h2><div id="chart-group" class="bars"></div></div>
+        <div class="card"><h2>Records by country</h2><div id="chart-country" class="bars"></div></div>
+        <div class="card"><h2>Conservation status</h2><div id="chart-status" class="bars"></div></div>
+      </div>
+      <div class="card"><h2>Top states / provinces</h2><div id="chart-admin1" class="bars"></div></div>
+
       <div class="grid-2">
         <div class="card"><h2>DQ rules triggered</h2><div id="dq-rules" class="bars"></div></div>
         <div class="card"><h2>Data usability</h2><div id="dq-usability" class="kv"></div></div>
       </div>
       <div class="card"><h2>Unmapped source columns</h2><p class="hint">Populated columns outside the canonical mapping are stored as occurrence attributes, never dropped.</p><div class="table-scroll"><table id="unmapped-table"><thead><tr><th scope="col">Sheet</th><th scope="col">Column</th><th scope="col">Exact header</th></tr></thead><tbody id="unmapped-body"></tbody></table></div></div>
       <div class="card"><h2>Sample DQ issues</h2><div class="table-scroll"><table id="issues-table"><thead><tr><th scope="col">Rule</th><th scope="col">Severity</th><th scope="col">Source</th><th scope="col">Field</th><th scope="col">Message</th><th scope="col">Clarification</th></tr></thead><tbody id="issues-body"></tbody></table></div></div>
+
+      <div class="card" id="provenance-card">
+        <h2>Provenance &amp; source segregation</h2>
+        <p class="hint">Three separate provenance tiers are never merged — scientific facts, public-web illustrations and AI-generated content stay explicitly labelled.</p>
+        <div class="prov-grid" id="prov-tiers">
+          <div class="prov-tier"><h3>1. Provided dataset</h3><p class="prov-tag">provided_dataset</p><p>All scientific facts (names, taxonomy, geography, conservation status, attributes) and the built-in per-group vector illustrations. Published source-as-published, unverified, pending scientist clarifications <code>CL-001</code>–<code>CL-020</code>. Immutable reporting snapshot: <code>{{ overview.report_version or 'none' }}</code>.</p></div>
+          <div class="prov-tier"><h3>2. Public web imagery</h3><p class="prov-tag">public_web</p><p id="prov-web-count">Illustration photographs sourced from Wikimedia Commons, self-hosted with author, license and file-page credit. Used only as visual context — never as occurrence, identification or validation evidence.</p><div id="prov-web-list" class="prov-list"></div></div>
+          <div class="prov-tier"><h3>3. AI-generated</h3><p class="prov-tag">ai_generated</p><p>No AI-generated species depictions are used. Any future AI-generated illustration must carry a visible "AI-generated" label and be excluded from scientific evidence.</p></div>
+        </div>
+      </div>
+
+      <div class="card" id="glossary-card">
+        <h2>Glossary &amp; controlled vocabularies</h2>
+        <p class="hint">Draft definitions version <code id="glossary-version">—</code> — pending scientist validation. Codes are reproduced exactly as provided in the source workbook.</p>
+        <div id="glossary-status" class="glossary-list"></div>
+      </div>
     </section>
   </main>
 
   <footer class="master-footer">{{ branding.footer_text }}</footer>
 
-  <!-- eBird-style species information card -->
+  <!-- eBird-style species passport (story -> occurrences -> evidence) -->
   <div class="drawer hidden" id="drawer" role="dialog" aria-modal="true" aria-label="Species information card">
     <div class="drawer-head">
       <h2 id="drawer-title">Species information</h2>
@@ -251,5 +327,6 @@
   <script src="{{ url_for('static', filename='vendor/leaflet.js') }}"></script>
   <script src="{{ url_for('static', filename='vendor/markercluster.js') }}"></script>
   <script src="{{ url_for('static', filename='app.js') }}"></script>
+  <script src="{{ url_for('static', filename='app-discovery.js') }}"></script>
 </body>
 </html>

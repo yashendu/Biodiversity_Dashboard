@@ -18,10 +18,18 @@ branding:                        # placeholder header values sourced from gbpihe
   footer_text: "Prototype developed by Blooms Mobility Technologies for GBPIHED. Content owned and maintained by G.B. Pant National Institute of Himalayan Environment."
 
 map:
-  tile_url: "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-  tile_attribution: "&copy; OpenStreetMap contributors"
+  provider: bharatmaps             # Government of India approved boundary depiction
+  upstream_tile_url: "https://bharatmaps.gov.in/publishing/rest/services/bharatmaps/nicstreet1/MapServer/tile/{z}/{y}/{x}"
+  tile_url: "/api/map/tiles/{z}/{x}/{y}.png"  # same-origin proxy mounted in app/main.py
+  tile_attribution: '&copy; <a href="https://bharatmaps.gov.in/" target="_blank" rel="noopener noreferrer">NIC BharatMaps, Govt. of India</a> &middot; Survey of India 1:50,000 base data'
+  boundary_policy: >-
+    Basemap boundaries follow the Government of India depiction (NIC BharatMaps /
+    Survey of India). Not for legal boundary adjudication; formal Survey of India
+    certification under the National Map Policy, 2005 is required before government publication.
   default_center: [28.0, 84.0]
   default_zoom: 5
+  min_zoom: 3
+  max_zoom: 16
   max_points: 5000
 
 data:
@@ -69,7 +77,12 @@ ai:                               # pluggable LLM provider (DDD-16; Phase 2+)
 
 security:
   session_secret_env: BIODIV_SECRET_KEY
-  rbac_enabled: false
+  rbac_enabled: true
+  accounts_file: data/accounts.json      # gitignored; PBKDF2 hashes via `python -m app.auth`
+  session_key_file: data/session.key     # gitignored; auto-generated when env secret unset
+  session_lifetime_hours: 8
+  login_max_attempts: 5
+  login_window_seconds: 900
 
 integrity:
   error_log: structured_json

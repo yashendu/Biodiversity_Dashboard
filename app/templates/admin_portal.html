@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en" data-theme="light" data-base="{{ request.script_root }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="Role-aware Admin Portal shell for the Himalayan Biodiversity Dashboard.">
+  <meta name="theme-color" content="#143b2e">
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
+  <title>Admin Portal · {{ branding.portal_title }}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <script src="{{ url_for('static', filename='theme-init.js') }}"></script>
+</head>
+<body class="admin-page">
+  <svg xmlns="http://www.w3.org/2000/svg" class="svg-sprite" aria-hidden="true">
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M4.9 4.9l2.1 2.1m10 10 2.1 2.1M19.1 4.9 17 7M7 17l-2.1 2.1"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14a8 8 0 1 1-10-10 8 8 0 0 0 10 10Z"/></symbol>
+  </svg>
+
+  <header class="institute-header admin-header">
+    <div class="utility-bar">
+      <span class="utility-label">Ministry of Environment, Forest &amp; Climate Change · Govt. of India</span>
+    </div>
+    <div class="header-main">
+      <div class="header-titles">
+        <h1 class="institute-title">{{ branding.header_title }}</h1>
+        <p class="institute-subtitle">{{ branding.header_subtitle }}</p>
+      </div>
+      <div class="header-actions">
+        <a class="btn ghost" href="{{ url_for('index') }}">← Public Dashboard</a>
+        <button class="btn icon-btn" id="theme-btn" type="button" title="Switch to dark theme" aria-label="Switch to dark theme" aria-pressed="false">
+          <svg class="icon" aria-hidden="true"><use id="theme-icon" href="#i-moon"/></svg>
+        </button>
+      </div>
+    </div>
+    <div class="portal-bar">
+      <div class="portal-title-wrap">
+        <span class="portal-title">{{ branding.portal_title }} · Admin Portal</span>
+        <span class="portal-subtitle">Signed in as {{ user.username }} · {{ role_label }}</span>
+      </div>
+      <form method="post" action="{{ url_for('admin_logout') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button class="btn ghost" type="submit">Sign out</button>
+      </form>
+    </div>
+  </header>
+
+  <main class="wrap admin-wrap">
+    <div class="admin-intro">
+      <h2>Role-aware portal shell</h2>
+      <p class="hint">The public landing page is shared by all three personas with general read access. This portal authenticates elevated roles; data validation workflows and write endpoints are intentionally not enabled in this read-only phase.</p>
+      <div class="status-pill" role="status">Signed in: <strong>{{ user.username }}</strong> · <strong>{{ role_label }}</strong></div>
+    </div>
+
+    <section class="card" aria-labelledby="cap-heading">
+      <h2 id="cap-heading">Persona &amp; capability matrix</h2>
+      <div class="table-scroll">
+        <table id="capability-table">
+          <thead><tr>
+            <th scope="col">Capability</th>
+            <th scope="col">Administrator</th>
+            <th scope="col">Site-Moderator</th>
+            <th scope="col">General user</th>
+          </tr></thead>
+          <tbody>
+            {% for key, (label, allowed) in capabilities.items() %}
+            <tr>
+              <td>{{ label }}</td>
+              {% for role in ['administrator', 'site_moderator', 'general_user'] %}
+              <td>{% if role in allowed %}<span class="cap yes">Yes</span>{% else %}<span class="cap no">—</span>{% endif %}</td>
+              {% endfor %}
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <p class="hint">Active capabilities for your role: {% for c in user.capabilities %}<code>{{ c }}</code>{% if not loop.last %}, {% endif %}{% endfor %}.</p>
+    </section>
+
+    <section class="card" aria-labelledby="status-heading">
+      <h2 id="status-heading">Operational status</h2>
+      <div class="admin-grid">
+        <div class="admin-tile">
+          <h3>General access</h3>
+          <p class="cap yes">Active</p>
+          <p>Shared landing page, distribution map, species cards, faceted search and CSV/JSON exports.</p>
+          <a class="btn ghost" href="{{ url_for('index') }}">Open dashboard</a>
+        </div>
+        <div class="admin-tile">
+          <h3>Data validation</h3>
+          <p class="cap {% if 'validate_data' in user.capabilities %}authorized{% else %}no{% endif %}">{% if 'validate_data' in user.capabilities %}Authorized · queue below{% else %}Not authorized{% endif %}</p>
+          <p>Site-Moderator and Administrator may record review decisions on DQ issues and draft geographic tuples. Decisions are appended to the audit log and never auto-approve scientific content.</p>
+          <a class="btn ghost" href="{{ url_for('index') }}#tab-dq">Open DQ report</a>
+        </div>
+        <div class="admin-tile">
+          <h3>Accounts &amp; configuration</h3>
+          <p class="cap {% if 'manage_users' in user.capabilities %}authorized{% else %}no{% endif %}">{% if 'manage_users' in user.capabilities %}Authorized · CLI only{% else %}Not authorized{% endif %}</p>
+          <p>Local hashed accounts are managed server-side with <code>python -m app.auth</code>. No user-management or config-write HTTP endpoints exist yet.</p>
+          <a class="btn ghost" href="{{ url_for('health') }}">Health status</a>
+        </div>
+      </div>
+    </section>
+
+    {% if 'validate_data' in user.capabilities %}
+    <section class="card" id="review-section" aria-labelledby="review-heading"
+             data-csrf-token="{{ csrf_token }}"
+             data-base="{{ request.script_root }}">
+      <h2 id="review-heading">HITL validation queue</h2>
+      <p class="hint">Moderator review over prototype quality-layer items. Decisions are append-only and audited; immutable reporting snapshots and source values are unchanged. This is not scientist sign-off (<code>CL-001</code>–<code>CL-020</code> remain open).</p>
+      <div class="admin-grid" id="review-summary">
+        <div class="admin-tile"><h3>Open DQ issues</h3><p class="review-count" id="rev-open-dq">{{ review_summary.open_dq_issues }}</p></div>
+        <div class="admin-tile"><h3>Draft geo tuples</h3><p class="review-count" id="rev-draft-geo">{{ review_summary.draft_geo_admin2 }}</p></div>
+        <div class="admin-tile"><h3>Recorded decisions</h3><p class="review-count" id="rev-decisions">{{ review_summary.decisions_total }}</p></div>
+      </div>
+      <div class="review-controls">
+        <label for="rev-type">Item type
+          <select id="rev-type"><option value="">All</option><option value="dq_issue">DQ issues</option><option value="geo_admin2">Draft geo tuples</option></select>
+        </label>
+        <label for="rev-rule">Rule ID <input id="rev-rule" type="text" maxlength="12" placeholder="e.g. DQ-003"></label>
+        <button class="btn" id="rev-load" type="button">Load queue</button>
+      </div>
+      <p class="hint" role="status" aria-live="polite" id="rev-status"></p>
+      <div class="table-scroll">
+        <table id="review-queue-table">
+          <thead><tr>
+            <th scope="col">Type / ID</th><th scope="col">Rule / Reference</th>
+            <th scope="col">Item</th><th scope="col">Status</th><th scope="col">Action</th>
+          </tr></thead>
+          <tbody id="review-queue-body"></tbody>
+        </table>
+      </div>
+      <form id="review-decision-form" class="review-form">
+        <h3>Record decision</h3>
+        <p class="hint" id="rev-selected">Select an item from the queue above.</p>
+        <input type="hidden" id="rev-entity-type" name="entity_type" value="">
+        <input type="hidden" id="rev-entity-id" name="entity_id" value="">
+        <label for="rev-note">Review note (required, 3–2000 characters)
+          <textarea id="rev-note" name="note" rows="3" maxlength="2000" required></textarea>
+        </label>
+        <div class="review-buttons">
+          <button class="btn" type="submit" data-decision="confirmed">Confirm</button>
+          <button class="btn ghost" type="submit" data-decision="rejected">Reject</button>
+          <button class="btn ghost" type="submit" data-decision="deferred">Defer</button>
+        </div>
+      </form>
+      <h3>Recent decisions</h3>
+      <div class="table-scroll">
+        <table id="review-history-table">
+          <thead><tr>
+            <th scope="col">When</th><th scope="col">Reviewer</th>
+            <th scope="col">Item</th><th scope="col">Decision</th><th scope="col">Note</th>
+          </tr></thead>
+          <tbody id="review-history-body"></tbody>
+        </table>
+      </div>
+    </section>
+    {% endif %}
+
+    <section class="card" aria-labelledby="prov-heading">
+      <h2 id="prov-heading">Data provenance &amp; sign-off</h2>
+      <p class="hint">Reporting batch: <code>{{ overview.report_version or 'none' }}</code>. Source-as-published prototype; geographic master <code>CL-001</code>–<code>CL-020</code> clarifications and scientist validation remain pending. Self-healing never auto-approves scientific content.</p>
+    </section>
+  </main>
+
+  <footer class="master-footer">{{ branding.footer_text }}</footer>
+  {% if 'validate_data' in user.capabilities %}
+  <script src="{{ url_for('static', filename='admin-validation.js') }}"></script>
+  {% endif %}
+</body>
+</html>

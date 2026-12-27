@@ -28,10 +28,14 @@ services:
       BIODIV_DB_NAME: biodiversity
       BIODIV_DB_PASSWORD: ${BIODIV_DB_PASSWORD:-biodiv_dev}
       BIODIV_WEB_DB_USER: biodiv_reader
+      BIODIV_SECRET_KEY: ${BIODIV_SECRET_KEY:-}
+      BIODIV_ACCOUNTS_FILE: /app/data/accounts.json
+      BIODIV_SESSION_KEY_FILE: /app/data/session.key
     command: >
       sh -c "python -m app.ingest && gunicorn --bind 0.0.0.0:5000 --workers 2 --timeout 60 app.main:app"
     volumes:
       - rawdata:/app/raw
+      - authdata:/app/data
 
   ingest:
     build: .
@@ -51,3 +55,4 @@ services:
 volumes:
   pgdata:
   rawdata:
+  authdata:

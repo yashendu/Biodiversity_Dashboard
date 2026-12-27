@@ -1,0 +1,17 @@
+# Public HTTPS access via a Cloudflare quick tunnel (no account or sudo required).
+# Start: docker compose -p biodiversity-public -f docker-compose.public.yml up -d
+# Find the current public URL: docker logs biodiversity-public-tunnel-1 2>&1 | grep trycloudflare.com
+# Quick-tunnel hostnames change on restart; for a stable URL see deploy/nginx-biodiversity.conf
+# and deploy/PUBLIC_ACCESS.md.
+services:
+  tunnel:
+    image: cloudflare/cloudflared:latest
+    container_name: biodiversity-public-tunnel-1
+    restart: unless-stopped
+    network_mode: host
+    command: ["tunnel", "--no-autoupdate", "--url", "http://127.0.0.1:6060"]
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "2"

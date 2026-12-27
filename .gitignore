@@ -3,4 +3,6 @@ __pycache__/
 .pytest_cache/
 .venv/
 data/*.db
+data/accounts.json
+data/session.key
 raw/batches/

@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en" data-theme="light" data-base="{{ request.script_root }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="Admin Portal sign-in for the Himalayan Biodiversity Dashboard.">
+  <meta name="theme-color" content="#143b2e">
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
+  <title>Admin Portal · {{ branding.portal_title }}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='vendor/leaflet.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <script src="{{ url_for('static', filename='theme-init.js') }}"></script>
+</head>
+<body class="admin-page">
+  <svg xmlns="http://www.w3.org/2000/svg" class="svg-sprite" aria-hidden="true">
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M4.9 4.9l2.1 2.1m10 10 2.1 2.1M19.1 4.9 17 7M7 17l-2.1 2.1"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14a8 8 0 1 1-10-10 8 8 0 0 0 10 10Z"/></symbol>
+  </svg>
+
+  <header class="institute-header admin-header">
+    <div class="utility-bar">
+      <span class="utility-label">Ministry of Environment, Forest &amp; Climate Change · Govt. of India</span>
+    </div>
+    <div class="header-main">
+      <div class="header-titles">
+        <h1 class="institute-title">{{ branding.header_title }}</h1>
+        <p class="institute-subtitle">{{ branding.header_subtitle }}</p>
+      </div>
+      <div class="header-actions">
+        <a class="btn ghost" href="{{ url_for('index') }}">← Public Dashboard</a>
+        <button class="btn icon-btn" id="theme-btn" type="button" title="Switch to dark theme" aria-label="Switch to dark theme" aria-pressed="false">
+          <svg class="icon" aria-hidden="true"><use id="theme-icon" href="#i-moon"/></svg>
+        </button>
+      </div>
+    </div>
+    <div class="portal-bar">
+      <div class="portal-title-wrap">
+        <span class="portal-title">{{ branding.portal_title }} · Admin Portal</span>
+        <span class="portal-subtitle">Authenticated role-based access</span>
+      </div>
+      <a class="portal-source" href="{{ branding.source_url }}" target="_blank" rel="noopener noreferrer">Source: gbpihed.gov.in ↗</a>
+    </div>
+  </header>
+
+  <main class="wrap admin-wrap">
+    <section class="card auth-card" aria-labelledby="login-heading">
+      <h2 id="login-heading">Admin Portal sign-in</h2>
+      <p class="hint">Use your Administrator or Site-Moderator credentials. General users can view the public dashboard without signing in.</p>
+      {% if error %}<p class="auth-error" role="alert">{{ error }}</p>{% endif %}
+      <form method="post" action="{{ url_for('admin_login_post') }}" autocomplete="on">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <div class="field">
+          <label for="username">Username</label>
+          <input id="username" name="username" type="text" autocomplete="username" required maxlength="40" autofocus>
+        </div>
+        <div class="field">
+          <label for="password">Password</label>
+          <input id="password" name="password" type="password" autocomplete="current-password" required>
+        </div>
+        <button class="btn" type="submit">Sign in</button>
+      </form>
+      <p class="hint">Accounts are stored as salted PBKDF2 hashes on the server; no plaintext passwords are kept in the repository.</p>
+    </section>
+  </main>
+
+  <footer class="master-footer">{{ branding.footer_text }}</footer>
+</body>
+</html>

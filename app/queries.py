@@ -304,3 +304,93 @@ def export_rows(conn, cfg: dict | None = None, *, filters: dict | None = None,
         f"SELECT * FROM {occ} WHERE {sql_where} ORDER BY taxon_group, source_sheet, source_row "
         f"LIMIT {ph}", (version, *params, limit),
     ))
+
+
+def species_gallery(conn, cfg: dict | None = None, *, q: str = "", group: str = "",
+                    country: str = "", status: str = "", sort: str = "records",
+                    limit: int = 24, offset: int = 0) -> dict:
+    """Species-level curated cards derived strictly from the published reporting snapshot."""
+    c = cfg or CONFIG
+    version = current_version(conn, c)
+    if not version:
+        return {"report_version": None, "items": [], "count": 0, "total": 0,
+                "limit": 24, "offset": 0}
+    ph = _ph(c)
+    limit = max(1, min(int(limit), 100))
+    offset = max(0, int(offset))
+    species = rows_as_dicts(conn.execute(
+        f"SELECT * FROM {t('r','report_species',c)} WHERE report_version = {ph}", (version,)
+    ))
+    occs = rows_as_dicts(conn.execute(
+        "SELECT species_id, country, admin1, admin2, conservation_code, latitude, longitude, "
+        "reference_code, source_sheet, year FROM "
+        f"{t('r','report_occurrence',c)} WHERE report_version = {ph}", (version,)
+    ))
+    agg: dict[str, dict] = {}
+    for o in occs:
+        a = agg.setdefault(o["species_id"], {
+            "countries": set(), "admin1s": set(), "statuses": set(), "references": set(),
+            "sheets": set(), "mapped": 0, "years": [],
+        })
+        if o["country"]:
+            a["countries"].add(o["country"])
+        if o["admin1"]:
+            a["admin1s"].add(o["admin1"])
+        if o["conservation_code"]:
+            a["statuses"].add(o["conservation_code"])
+        if o["reference_code"]:
+            a["references"].add(o["reference_code"])
+        if o["source_sheet"]:
+            a["sheets"].add(o["source_sheet"])
+        if o["latitude"] is not None and o["longitude"] is not None:
+            a["mapped"] += 1
+        if o["year"]:
+            a["years"].append(o["year"])
+
+    items = []
+    needle = q.strip().lower()
+    for s in species:
+        a = agg.get(s["species_id"], {})
+        name = s["accepted_name"] or s["reported_name"]
+        if needle and not any(needle in str(s.get(k) or "").lower() for k in (
+                "reported_name", "accepted_name", "family", "common_name_en",
+                "common_name_hi", "taxon_group")):
+            continue
+        if group and s["taxon_group"] != group:
+            continue
+        if country and country not in a.get("countries", set()):
+            continue
+        statuses = a.get("statuses", set())
+        if status and status not in statuses:
+            continue
+        items.append({
+            "species_id": s["species_id"],
+            "display_name": name,
+            "reported_name": s["reported_name"],
+            "accepted_name": s["accepted_name"],
+            "author": s["author"],
+            "common_name_en": s["common_name_en"],
+            "common_name_hi": s["common_name_hi"],
+            "vernacular_name": s["vernacular_name"],
+            "taxon_group": s["taxon_group"],
+            "family": s["family"],
+            "occurrence_count": s["occurrence_count"],
+            "conservation_code": sorted(statuses)[0] if statuses else None,
+            "countries": sorted(a.get("countries", set())),
+            "admin1s": sorted(a.get("admin1s", set())),
+            "reference_count": len(a.get("references", set())),
+            "mapped_count": a.get("mapped", 0),
+            "year_min": min(a["years"]) if a.get("years") else None,
+            "year_max": max(a["years"]) if a.get("years") else None,
+            "provenance": "provided_dataset",
+        })
+    if sort == "name":
+        items.sort(key=lambda x: (x["display_name"].lower(), x["taxon_group"]))
+    elif sort == "group":
+        items.sort(key=lambda x: (x["taxon_group"], -x["occurrence_count"], x["display_name"].lower()))
+    else:
+        items.sort(key=lambda x: (-x["occurrence_count"], x["display_name"].lower()))
+    total = len(items)
+    return {"report_version": version, "total": total,
+            "items": items[offset:offset + limit], "count": len(items[offset:offset + limit]),
+            "limit": limit, "offset": offset}

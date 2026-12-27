@@ -17,6 +17,7 @@ COPY config.yaml .
 COPY migrations ./migrations
 COPY dataset ./dataset
 COPY quality ./quality
+COPY deploy/certs ./deploy/certs
 
 RUN useradd --create-home --uid 10001 biodiv \
     && mkdir -p /app/raw /app/data \
